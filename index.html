@@ -361,6 +361,25 @@ body.mm-lock{overflow:hidden}
 .fs-btn.sec:hover{background:rgba(24,230,222,.16)}
 .fs-note{margin:12px 0 0;font-size:12px;color:var(--txt3)}
 @media (max-width:860px){.fs{padding:22px 16px 18px}.fs h3{font-size:20px}.fs-acts{flex-direction:column}.fs-btn{width:100%;white-space:normal;text-align:center}}
+
+/* ===== 会员登录入口（MEMBER_LOGIN）→ Gumroad 资料库 ===== */
+.ml-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 15px;border-radius:10px;font-size:13.5px;font-weight:700;white-space:nowrap;color:#1A1204;background:linear-gradient(90deg,var(--gold),#FFE08A);box-shadow:0 8px 24px -12px rgba(245,196,81,.85),inset 0 0 0 1px rgba(255,255,255,.18);transition:.15s}
+.ml-btn:hover{filter:brightness(1.08);transform:translateY(-1px);color:#1A1204}
+.ml-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ml-top{margin-left:auto}
+.ml-top+.socials{margin-left:0}
+.nav .ml-side{margin-top:6px;color:#FFE3A1;border:1px solid rgba(245,196,81,.5);background:linear-gradient(90deg,rgba(245,196,81,.16),rgba(24,230,222,.06));font-weight:700}
+.nav .ml-side:hover{background:linear-gradient(90deg,rgba(245,196,81,.28),rgba(24,230,222,.12));color:#fff}
+.nav .ml-side svg{stroke:var(--gold)}
+.ml-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ml-note{font-size:12.5px;color:var(--txt2)}
+.ml-note b{color:#fff}
+.mb-login{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 0;padding:12px 14px;border-radius:12px;border:1px dashed rgba(245,196,81,.42);background:rgba(245,196,81,.06)}
+.mm-login{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,196,81,.38);background:rgba(245,196,81,.07)}
+.mm-login .ml-note{font-size:13px}
+@media (max-width:860px){.ml-top{padding:8px 12px;font-size:13px}.mlogo{font-size:13px}}
+@media (max-width:420px){.top{gap:8px}.mlogo{font-size:13px}.socials{gap:2px}.socials a{padding:6px}}
+@media (max-width:560px){.mb-login,.mm-login{flex-direction:column;align-items:stretch}.mb-login .ml-btn,.mm-login .ml-btn{width:100%}}
 </style>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-15K6QK8C6S"></script>
@@ -383,6 +402,9 @@ body.mm-lock{overflow:hidden}
       <a href="#tutorials" data-nav="catalog"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 11l4 2.5-4 2.5z"/></svg>课程目录<span class="cnt" id="cnt-all"></span></a>
       <a href="#workflows" data-nav="workflows"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><path d="M10 6h4M17.5 9v6M6.5 9v6a2 2 0 0 0 2 2H14"/></svg>工作流</a>
       <a href="#resources" data-nav="resources"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>资源库</a>
+      <!-- MEMBER_LOGIN_SIDE_START -->
+      <a class="ml-side" data-member-login href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>会员登录</a>
+      <!-- MEMBER_LOGIN_SIDE_END -->
       <a href="#tutorials" data-nav="fav"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>收藏<span class="cnt" id="fav-cnt">0</span></a>
     </nav>
     <h4>主题专题</h4>
@@ -408,6 +430,9 @@ body.mm-lock{overflow:hidden}
         <input id="q" type="search" placeholder="搜索教程、工作流、资料" autocomplete="off" />
         <kbd>/</kbd>
       </label>
+      <!-- MEMBER_LOGIN_TOP_START -->
+      <a class="ml-btn ml-top" data-member-login href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer" aria-label="会员登录（前往 Gumroad 资料库）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>会员登录</a>
+      <!-- MEMBER_LOGIN_TOP_END -->
       <nav class="socials" aria-label="社交平台">
         <a href="https://www.youtube.com/@令狐投资" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="5" fill="#FF0033"/><path d="M10 8.5v7l6-3.5z" fill="#fff"/></svg><span>YouTube</span></a>
         <a href="https://www.xiaohongshu.com/user/profile/59e2f01e27d59434bb213a62" target="_blank" rel="noopener noreferrer" aria-label="小红书"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#FF2442"/><text x="12" y="15.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="PingFang SC,Noto Sans SC,sans-serif">小红书</text></svg><span>小红书</span></a>
@@ -491,6 +516,12 @@ body.mm-lock{overflow:hidden}
               <a class="tier-btn" data-buy="lifetime" href="#membership" role="button">成为创始终身会员</a>
             </div>
           </div>
+          <!-- MEMBER_LOGIN_BANNER_START -->
+          <div class="mb-login">
+            <a class="ml-btn" data-member-login href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>已是会员？会员登录</a>
+            <span class="ml-note">请用<b>购买时填写的邮箱</b>登录 Gumroad；如果还没有 Gumroad 账号，用同一邮箱注册一个即可。登录后进入「资料库」，随时查看全部会员资料和后续上新。</span>
+          </div>
+          <!-- MEMBER_LOGIN_BANNER_END -->
           <p class="mb-foot"><span>🔒 带「会员解锁」标记的资料包需加入会员后领取</span><button type="button" data-free-filter>先免费体验 4 套 ›</button></p>
         </div>
         <!-- MEMBERSHIP_BANNER_END -->
@@ -918,7 +949,13 @@ renderRes();
         </div>
       </div>
       <ul class="mm-perks"><li>⚡ 付款后自动发送会员专属全量资料库</li><li>📦 每套含 AI Skill / 工作流 / 实战手册 / 提示词</li><li>🔁 持续上新，会员免费领</li></ul>
-      <p class="mm-note">通过 Gumroad 安全结账，支持信用卡与 Apple Pay。已是会员？请在购买确认邮件中打开会员专属资料库。</p>
+      <p class="mm-note">通过 Gumroad 安全结账，支持信用卡与 Apple Pay。</p>
+      <!-- MEMBER_LOGIN_MODAL_START -->
+      <div class="mm-login">
+        <span class="ml-note"><b>已是会员？</b>用<b>购买时填写的邮箱</b>登录 Gumroad（没有账号就用同一邮箱注册），即可在「资料库」查看全部会员资料和后续上新。</span>
+        <a class="ml-btn" data-member-login href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>会员登录</a>
+      </div>
+      <!-- MEMBER_LOGIN_MODAL_END -->
       <!-- LEAD_CAPTURE_MODAL_START -->
       <div class="mm-free"><a data-lead="freeStarter" href="https://gifsaint.gumroad.com/subscribe" target="_blank" rel="noopener noreferrer">暂不加入会员？留邮箱免费领 4 套旗舰体验包 + 每周上新通知 →</a></div>
       <!-- LEAD_CAPTURE_MODAL_END -->
