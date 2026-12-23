@@ -9,6 +9,10 @@ export function startMock({ port = 0 } = {}) {
     licenses: [], packs: [], overrides: [], attempts: [],
     gumroad: {},        // key -> {product, status, body}
     gumroadDown: false,
+    settings: [
+      { key: "gumroad_product_id_membership", value: "" },
+      { key: "gumroad_product_id_lifetime", value: "" },
+    ],
     seq: 1,
   };
   const uuid = () => "00000000-0000-4000-8000-" + String(state.seq++).padStart(12, "0");
@@ -20,7 +24,7 @@ export function startMock({ port = 0 } = {}) {
   }
   function readBody(req) { return new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); }); }
 
-  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts }[name]; }
+  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings }[name]; }
 
   function match(row, params) {
     for (const [k, v] of params) {

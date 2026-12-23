@@ -10,12 +10,14 @@ const { chromium } = require("playwright");
 const mock = await startMock();
 const SB = "http://127.0.0.1:" + mock.port;
 const S = mock.state;
+// e2e runs with the Gumroad product_ids configured (fail-closed behaviour is covered in api_test.mjs)
+S.settings.forEach((x) => { x.value = x.key.endsWith("lifetime") ? "xaeolo" : "rsidll"; });
 S.gumroad["AAAA1111-BBBB2222-CCCC3333-DDDD4444"] = { product: "xaeolo", status: 200, body: { success: true, purchase: { email: "buyer@example.com", sale_id: "s1", refunded: false } } };
 const cats = ["AI 智能体与工具", "一本书一把神器", "人类作弊器"];
 for (let i = 0; i < 12; i++) S.packs.push({ id: "p" + i, slug: "p" + i, title: "测试资料包 " + (i + 1) + (i === 3 ? " Codex" : ""), category: cats[i % 3], description: "示例说明文字，用于界面测试。", format: "文件夹 + ZIP", pack_date: new Date(Date.UTC(2026, 11, 20 - i * 4)).toISOString().slice(0, 10), featured: i < 2, is_free: false, published: true, sort_order: 12 - i, folder_url: "https://drive.example/folder" + i, zip_url: "https://drive.example/zip" + i, created_at: "2026-12-01" });
 
 // serve repo root
-const ROOT = "/workspace/linghu-hub";
+const ROOT = path.resolve(new URL("../..", import.meta.url).pathname);
 const types = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 const site = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -24,7 +26,7 @@ const site = http.createServer((req, res) => {
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
   let body = fs.readFileSync(f);
   if (p === "/assets/member-config.js" && process.env.CONFIGURED !== "0") {
-    body = Buffer.from(String(body).replace('supabaseUrl: ""', 'supabaseUrl: "' + SB + '"').replace('supabaseAnonKey: ""', 'supabaseAnonKey: "anon"').replace('apiUrl: ""', 'apiUrl: "http://127.0.0.1:8000/"'));
+    body = Buffer.from(String(body).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "' + SB + '"').replace(/supabaseAnonKey: "[^"]*"/, 'supabaseAnonKey: "anon"').replace(/apiUrl: "[^"]*"/, 'apiUrl: "http://127.0.0.1:8000/"'));
   }
   res.writeHead(200, { "Content-Type": types[path.extname(f)] || "application/octet-stream" }); res.end(body);
 }).listen(18796, "127.0.0.1");

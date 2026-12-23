@@ -10,8 +10,6 @@ Deno.env.set("SUPABASE_URL", base);
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service");
 Deno.env.set("SUPABASE_ANON_KEY", "anon");
 Deno.env.set("GUMROAD_API_BASE", base);
-Deno.env.set("GUMROAD_PRODUCT_ID_MEMBERSHIP", "rsidll");
-Deno.env.set("GUMROAD_PRODUCT_ID_LIFETIME", "xaeolo");
 Deno.env.set("ALLOWED_ORIGINS", "*");
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 300));
@@ -53,6 +51,20 @@ async function call(token, action, payload = {}) {
 }
 
 console.log("member-api integration (mocked Supabase + Gumroad)");
+// product_ids unset in member_settings -> activation and reset fail closed
+{
+  const pre = await signup("pre@example.com");
+  let x = await call(pre.body.access_token, "activate", { license_key: "AAAA1111-BBBB2222-CCCC3333-DDDD4444" });
+  ok(x.status === 503 && x.data.error === "activation_not_configured" && /配置中/.test(x.data.message), "product_ids unset -> activate fails closed with Chinese message", JSON.stringify(x));
+  x = await call(null, "reset_with_license", { email: "pre@example.com", license_key: "AAAA1111-BBBB2222-CCCC3333-DDDD4444", new_password: "newpassword1" });
+  ok(x.status === 503 && x.data.error === "activation_not_configured", "product_ids unset -> password reset fails closed", JSON.stringify(x));
+  S.settings.find((r) => r.key === "gumroad_product_id_membership").value = "rsidll";
+  x = await call(pre.body.access_token, "activate", { license_key: "AAAA1111-BBBB2222-CCCC3333-DDDD4444" });
+  ok(x.status === 503, "only one product_id set -> still fails closed", JSON.stringify(x));
+  S.users.length = 0;
+  await new Promise((r) => setTimeout(r, 61000)); // settings cache TTL
+  S.settings.find((r) => r.key === "gumroad_product_id_lifetime").value = "xaeolo";
+}
 // unauthenticated
 let r = await call(null, "library"); ok(r.status === 401, "library without login -> 401");
 r = await call("tok-bogus", "status"); ok(r.status === 401, "status with invalid token -> 401");

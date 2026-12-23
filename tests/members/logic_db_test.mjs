@@ -55,6 +55,14 @@ catch (e) {
   if (/pgcrypto/.test(String(e.message))) { await db.exec(mig.replace(/create extension if not exists pgcrypto with schema extensions;/, "")); ok(true, "migration applies (pgcrypto skipped: not bundled in PGlite)"); }
   else ok(false, "migration applies", e.message);
 }
+// second migration: protected settings (Gumroad product_ids)
+try {
+  await db.exec(fs.readFileSync(new URL("../../supabase/migrations/20261223000200_member_settings.sql", import.meta.url), "utf8"));
+  await db.exec(fs.readFileSync(new URL("../../supabase/migrations/20261223000200_member_settings.sql", import.meta.url), "utf8"));
+  const st = (await db.query("select key, value from public.member_settings order by key")).rows;
+  ok(st.length === 2 && st.every((r) => r.value === ""), "settings migration applies (idempotent) with both product_ids empty", JSON.stringify(st));
+} catch (e) { ok(false, "settings migration applies", e.message); }
+
 const seedPath = "/workspace/member-login/private/member-packs-seed.sql";
 if (fs.existsSync(seedPath)) {
   await db.exec(fs.readFileSync(seedPath, "utf8"));
@@ -74,7 +82,7 @@ async function as(role, sql) {
   try { const r = await db.query(sql); return { rows: r.rows }; } catch (e) { return { error: e.message }; } finally { await db.exec("reset role"); }
 }
 for (const role of ["anon", "authenticated"]) {
-  for (const tbl of ["member_packs", "member_licenses", "member_overrides", "member_attempts", "member_overview"]) {
+  for (const tbl of ["member_packs", "member_licenses", "member_overrides", "member_attempts", "member_overview", "member_settings"]) {
     const r = await as(role, "select * from public." + tbl);
     ok(!!r.error || r.rows.length === 0, role + " cannot read " + tbl, JSON.stringify(r).slice(0, 120));
   }
@@ -89,5 +97,19 @@ await db.exec("grant select on public.member_packs to anon");
 const g = await as("anon", "select * from public.member_packs");
 ok(!g.error && g.rows.length === 0, "anon still sees 0 rows even if SELECT is granted (RLS, no policy)", JSON.stringify(g).slice(0, 100));
 
-console.log("\n" + pass + " passed, " + fail + " failed");
+
+// settings: browser roles cannot write even if grants are added later; service_role can read
+await db.exec("grant select, update on public.member_settings to anon, authenticated");
+for (const role of ["anon", "authenticated"]) {
+  const w = await as(role, "update public.member_settings set value = 'x'");
+  const rd = await as(role, "select * from public.member_settings");
+  ok((!!w.error || w.rows?.length === 0) && !rd.error && rd.rows.length === 0, role + " cannot read or change member_settings even with grants (RLS, no policy)", JSON.stringify([w, rd]).slice(0, 160));
+}
+await db.exec("revoke select, update on public.member_settings from anon, authenticated");
+const srs = await as("service_role", "select count(*)::int n from public.member_settings");
+ok(!srs.error && srs.rows[0].n === 2, "service_role can read member_settings", JSON.stringify(srs));
+const untouched = (await db.query("select count(*)::int n from public.member_settings where value = ''")).rows[0].n;
+ok(untouched === 2, "settings unchanged after browser write attempts");
+
+console.log("\n" + pass + " passed, " + fail + " failed (incl. settings)");
 process.exit(fail ? 1 : 0);

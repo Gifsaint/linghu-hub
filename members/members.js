@@ -92,7 +92,7 @@ function renderPacks() {
 
 async function onSession(s) {
   session = s;
-  if (!s) { status = null; packs = []; show("view-auth"); return; }
+  if (!s) { status = null; packs = []; $("lib-grid").innerHTML = ""; $("lib-pills").innerHTML = ""; $("lib-count").textContent = ""; $("library").hidden = true; $("ac-key").value = ""; msg("member-msg", ""); show("view-auth"); return; }
   show("view-member");
   await loadStatus();
 }

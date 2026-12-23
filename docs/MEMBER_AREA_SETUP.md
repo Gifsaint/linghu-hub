@@ -1,6 +1,12 @@
 # 令狐复利社 · 会员中心 部署与维护说明
 
-Branch: `feat/member-area` (not deployed). Nothing here is live until the owner decides to merge.
+Branch: `feat/member-area` (not merged to `main`, so the member area is not on the live site).
+
+Backend status (2026-12-23): deployed on Supabase project `linghu-hub-members` (ref `jvmnkduemptuyrjwzuyp`, ap-southeast-1, free tier).
+Migrations `member_area` and `member_settings` applied, 43 packs loaded, Edge Function `member-api` deployed (Verify JWT ON).
+`assets/member-config.js` on this branch holds the project URL and publishable key.
+Still open: the two Gumroad product_ids are not set yet (activation and password reset fail closed until then), and
+**Confirm email is ON** in Auth (`mailer_autoconfirm: false`), so new registrations currently wait for a confirmation email.
 
 ## What members will do
 
@@ -23,27 +29,40 @@ If later you want "reset by email", set up custom SMTP and add the standard rese
 ## One-time setup (owner)
 
 1. **Supabase project** (free tier): create/choose a project. Note the Project URL and the publishable (anon) key.
-2. **Database**: SQL editor → paste and run `supabase/migrations/20261223000100_member_area.sql`.
+2. **Database**: SQL editor → paste and run `supabase/migrations/20261223000100_member_area.sql`, then
+   `supabase/migrations/20261223000200_member_settings.sql`. (Both already applied on `linghu-hub-members`.)
 3. **Auth settings** (Authentication → Sign In / Providers → Email):
    - Email provider: enabled.
    - **Confirm email: OFF** (otherwise Supabase tries to send a confirmation mail, which the default sender will not deliver to members).
    - Minimum password length: 8.
 4. **Edge Function**: deploy `supabase/functions/member-api/index.ts` together with `supabase/functions/_shared/membership_logic.js`.
    Dashboard: Edge Functions → Deploy a new function → name it exactly `member-api`, include both files and keep the relative path `../_shared/membership_logic.js`.
-   Leave **Verify JWT** ON (default). The page always sends an `Authorization` header: the anon key before login (password reset) and the user's token after login.
-   The function itself checks the user's token for every action except password reset.
+   **Verify JWT** can stay ON (default, current deployment). Before login the page sends the publishable key as the Bearer token
+   (forgot password); the gateway accepts publishable keys for this check, and requests with no header or a bad token are rejected.
+   The function itself checks the user's token with Supabase Auth for every action except password reset, and treats any API key as "not logged in".
 5. **Gumroad license keys**: for both products (rsidll monthly/annual, xaeolo lifetime) open the product's Content page → Insert → **License key**.
    Gumroad then also generates keys for all previous purchases; buyers find theirs on the download page / receipt.
    While editing, the License key block shows the **product_id**.
-6. **Function secrets** (Edge Functions → Secrets):
-   - `GUMROAD_PRODUCT_ID_MEMBERSHIP` = product_id of rsidll
-   - `GUMROAD_PRODUCT_ID_LIFETIME` = product_id of xaeolo
-   - optional `ALLOWED_ORIGINS` = `https://gifsaint.github.io` (default)
-   - optional `RECHECK_HOURS` = 6 (default): how often a member's status is re-checked with Gumroad.
+6. **Gumroad product_ids**: stored in the protected table `public.member_settings` (browsers cannot read or change it;
+   only the Edge Function's service role and the owner can). Set both with one SQL statement in the SQL editor:
+
+   ```sql
+   update public.member_settings
+   set value = case key
+     when 'gumroad_product_id_membership' then '<product_id of rsidll>'
+     when 'gumroad_product_id_lifetime'   then '<product_id of xaeolo>'
+   end
+   where key in ('gumroad_product_id_membership', 'gumroad_product_id_lifetime');
+   ```
+
+   The function re-reads the settings within 60 seconds. While either value is empty, activation and password reset
+   return 「会员激活功能正在配置中，暂时无法验证许可证密钥，请稍后再试或联系令狐。」 and nothing is verified with Gumroad.
+   Optional function secrets (Edge Functions → Secrets): `ALLOWED_ORIGINS` (default `https://gifsaint.github.io`),
+   `RECHECK_HOURS` (default 6: how often a member's status is re-checked with Gumroad).
 7. **Import packs** (keep the output outside the repo, it contains the Drive links):
    `python3 scripts/members/packs_sql.py --vault /path/to/linghu-member-vault.html --out ~/member-packs-seed.sql`
    then paste `~/member-packs-seed.sql` into the SQL editor.
-8. **Frontend config**: put the Project URL and publishable key into `assets/member-config.js` and bump `?v=1` in `members/index.html`.
+8. **Frontend config**: put the Project URL and publishable key into `assets/member-config.js` and bump `?v=` in `members/index.html` (done on this branch, `?v=2`).
    While these are empty, `members/` shows "会员中心正在接入中" and links to the Gumroad library.
 9. Test on the branch preview / locally, then merge to `main` when ready (owner's decision).
 
@@ -74,3 +93,9 @@ Hide a pack without deleting it: set `published = false`.
 - `node tests/members/logic_db_test.mjs` — logic unit tests + migration/RLS/seed on PGlite (local Postgres in WASM).
 - `deno run -A tests/members/api_test.mjs` — the real Edge Function against mocked Supabase + Gumroad.
 - `deno run -A tests/members/e2e_test.mjs` — browser flows (desktop + mobile) against the same mocks.
+
+Real-project checks (2026-12-23, test accounts created in the database and deleted afterwards):
+anonymous visitor, registered non-member, expired and refunded test members got no pack links from member-api
+(401 / 403) or by direct REST calls to any member table (401 / 403, permission denied); the active test member
+received all 43 packs through member-api. Even the active member cannot read the tables directly.
+While the product_ids were unset, activation and password reset failed closed with the Chinese message above.
