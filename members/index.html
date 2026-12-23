@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>会员中心 · 令狐复利社</title>
+<link rel="icon" href="../assets/avatar.png" />
+<style>
+:root{--bg0:#090E14;--bg1:#0D141C;--bg2:#121C26;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--cyan:#18E6DE;--cyan2:#22D3EE;--gold:#F5C451;--gold-dim:rgba(245,196,81,.12);--green:#4ADE80;--red:#F87171;--txt:#E8EEF4;--txt2:#A9B6C4;--txt3:#6F7E8E;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0}body{min-height:100vh;background:var(--bg0);color:var(--txt);font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;font-size:15px;line-height:1.6;
+background-image:radial-gradient(1200px 600px at 75% -10%,rgba(34,211,238,.10),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(245,196,81,.06),transparent 60%),linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px);background-size:auto,auto,44px 44px,44px 44px;background-attachment:fixed}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 22px;background:rgba(9,14,20,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700}.top .brand img{width:30px;height:30px;border-radius:8px}
+.top .sp{flex:1}.top .lnk{color:var(--txt2);font-size:14px}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+.hero{position:relative;overflow:hidden;padding:26px 28px 22px;border-radius:18px;border:1px solid rgba(245,196,81,.32);background:radial-gradient(700px 300px at 100% 0%,rgba(245,196,81,.14),transparent 60%),radial-gradient(600px 300px at 0% 100%,rgba(24,230,222,.12),transparent 60%),linear-gradient(135deg,#0F1A24,#0B1219 60%,#121722)}
+.hero::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),var(--gold),transparent)}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--gold)}
+h1{margin:4px 0 6px;font-size:28px;line-height:1.25}h1 span{background:linear-gradient(90deg,var(--gold),#FFE7A8 50%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0;color:var(--txt2);max-width:760px}
+.card{margin-top:20px;padding:22px;border-radius:16px;border:1px solid var(--line2);background:rgba(13,20,28,.82)}
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tabs button{padding:9px 16px;border:0;background:none;color:var(--txt2);border-bottom:2px solid transparent;font-weight:600}
+.tabs button.on{color:#fff;border-bottom-color:var(--gold)}
+label{display:block;font-size:13px;color:var(--txt2);margin:12px 0 5px}
+input[type=email],input[type=password],input[type=text],input[type=search]{width:100%;height:42px;padding:0 13px;border-radius:10px;border:1px solid var(--line2);background:rgba(18,28,38,.85);color:var(--txt);font:inherit;outline:none}
+input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,222,.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 18px;border-radius:10px;border:1px solid transparent;font-weight:700;font-size:14px;transition:.15s}
+.btn.gold{color:#1A1204;background:linear-gradient(90deg,var(--gold),#FFE08A)}
+.btn.cyan{color:#04201F;background:linear-gradient(90deg,var(--cyan),var(--cyan2))}
+.btn.ghost{color:var(--txt2);border-color:var(--line2);background:none;font-weight:600}
+.btn.ghost:hover{color:#fff;border-color:var(--cyan)}
+.btn:disabled{opacity:.55;cursor:default}
+.form .btn{margin-top:16px;width:100%}
+.muted{color:var(--txt3);font-size:13px}.small{font-size:12.5px}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13.5px;display:none}
+.msg.show{display:block}.msg.err{border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.08);color:#FECACA}.msg.ok{border:1px solid rgba(74,222,128,.45);background:rgba(74,222,128,.08);color:#BBF7D0}.msg.info{border:1px solid rgba(24,230,222,.35);background:rgba(24,230,222,.07);color:#DDFDFB}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.auth-grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:22px;align-items:start}
+.help{padding:18px;border-radius:14px;border:1px dashed rgba(245,196,81,.4);background:rgba(245,196,81,.05)}
+.help h3{margin:0 0 8px;font-size:16px;color:#FFE3A1}.help ol{margin:0;padding-left:20px;color:var(--txt2);font-size:14px}.help li{margin:4px 0}
+.acct{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:12.5px;font-weight:700}
+.badge.on{color:#04210F;background:linear-gradient(90deg,var(--green),#86EFAC)}.badge.off{color:#FFE3A1;border:1px solid rgba(245,196,81,.55);background:var(--gold-dim)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
+.kv div{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(9,14,20,.5)}.kv small{display:block;color:var(--txt3);font-size:12px}.kv b{font-weight:600}
+.tools{position:sticky;top:56px;z-index:5;padding:12px 0 8px;background:linear-gradient(180deg,rgba(9,14,20,.96),rgba(9,14,20,.86));backdrop-filter:blur(8px);margin-top:14px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pills button{padding:5px 12px;border-radius:999px;border:1px solid var(--line2);background:none;color:var(--txt2);font-size:13px}
+.pills button.on{background:linear-gradient(90deg,var(--cyan),var(--cyan2));color:#04201F;border-color:transparent;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+.pk{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:14px;border:1px solid var(--line2);background:rgba(13,20,28,.8)}
+.pk.new{border-color:rgba(245,196,81,.4)}
+.pk-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11.5px}
+.tag{padding:1px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--txt2)}
+.tag.new{border-color:rgba(245,196,81,.55);color:var(--gold);background:var(--gold-dim);font-weight:700}
+.tag.free{border-color:rgba(74,222,128,.55);color:var(--green)}
+.pk h3{margin:0;font-size:16px;line-height:1.35}.pk p{margin:0;color:var(--txt2);font-size:13.5px;flex:1}
+.pk-foot{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.pk-foot .fmt{font-size:12px;color:var(--txt3);font-family:var(--mono)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.rb{display:inline-flex;align-items:center;padding:5px 12px;border-radius:8px;border:1px solid rgba(24,230,222,.4);color:var(--cyan);font-size:12.5px;white-space:nowrap}
+.rb.pri{background:rgba(24,230,222,.12)}
+.empty{grid-column:1/-1;padding:30px;text-align:center;border:1px dashed var(--line2);border-radius:14px;color:var(--txt2)}
+[hidden]{display:none!important}
+@media (max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 14px 40px}.hero{padding:20px 16px}h1{font-size:23px}.card{padding:16px}.top{padding:10px 14px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../"><img src="../assets/avatar.png" alt="" />令狐AI复利实验室</a>
+  <span class="sp"></span>
+  <a class="lnk" href="../#resources">资料下载</a>
+  <button type="button" class="btn ghost" id="logout-top" hidden>退出登录</button>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="kicker">LINGHU · MEMBERSHIP</div>
+    <h1><span>令狐复利社</span> · 会员中心</h1>
+    <p id="hero-sub">会员登录后可随时查看全部会员资料包和后续上新。</p>
+  </section>
+
+  <!-- preparing mode -->
+  <section class="card" id="view-preparing" hidden>
+    <h2 style="margin-top:0">会员中心正在接入中</h2>
+    <p class="muted">站内会员注册与登录功能即将开放。在此之前，已购买的会员请前往 Gumroad 资料库：用<b>购买时填写的邮箱</b>登录 Gumroad（没有账号就用同一邮箱注册），即可查看会员专属资料库。</p>
+    <a class="btn gold" id="prep-lib" href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">前往 Gumroad 资料库 ›</a>
+  </section>
+
+  <!-- logged out -->
+  <section id="view-auth" hidden>
+    <div class="auth-grid">
+      <div class="card">
+        <div class="tabs" role="tablist">
+          <button type="button" data-tab="login" class="on" role="tab">登录</button>
+          <button type="button" data-tab="register" role="tab">注册</button>
+        </div>
+        <form class="form" id="form-login">
+          <label for="li-email">邮箱</label>
+          <input id="li-email" type="email" autocomplete="email" required />
+          <label for="li-pw">密码</label>
+          <input id="li-pw" type="password" autocomplete="current-password" required />
+          <button class="btn gold" type="submit">登录</button>
+          <p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="to-forgot">忘记密码？</a></p>
+        </form>
+        <form class="form" id="form-register" hidden>
+          <label for="rg-email">邮箱（建议使用购买时填写的邮箱）</label>
+          <input id="rg-email" type="email" autocomplete="email" required />
+          <label for="rg-pw">设置密码（至少 8 位）</label>
+          <input id="rg-pw" type="password" autocomplete="new-password" minlength="8" required />
+          <label for="rg-pw2">再输入一次密码</label>
+          <input id="rg-pw2" type="password" autocomplete="new-password" minlength="8" required />
+          <button class="btn gold" type="submit">注册并登录</button>
+          <p class="muted small" style="margin:10px 0 0">注册后需要输入 Gumroad 许可证密钥来激活会员资格。只填写别人的购买邮箱无法获得会员权限。</p>
+        </form>
+        <form class="form" id="form-forgot" hidden>
+          <p class="muted small" style="margin:0">用<b>注册邮箱 + 已绑定的 Gumroad 许可证密钥</b>重设密码。</p>
+          <label for="fg-email">注册邮箱</label>
+          <input id="fg-email" type="email" autocomplete="email" required />
+          <label for="fg-key">Gumroad 许可证密钥</label>
+          <input id="fg-key" type="text" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required />
+          <label for="fg-pw">新密码（至少 8 位）</label>
+          <input id="fg-pw" type="password" autocomplete="new-password" minlength="8" required />
+          <button class="btn gold" type="submit">重设密码</button>
+          <p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="to-login">返回登录</a></p>
+          <p class="muted small">还没绑定过许可证密钥？请直接重新注册一个新账号并绑定，或联系令狐。</p>
+        </form>
+        <div class="msg" id="auth-msg" role="status"></div>
+      </div>
+      <div class="help">
+        <h3>第一次使用？三步进入会员资料库</h3>
+        <ol>
+          <li>在这里用邮箱注册一个会员账号并登录。</li>
+          <li>输入你的 <b>Gumroad 许可证密钥</b>激活会员。密钥在 Gumroad 购买收据和 <a data-lib href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 的产品内容页里。</li>
+          <li>以后每次打开本页登录，就能看到全部会员资料和最新上新。</li>
+        </ol>
+        <p class="muted small" style="margin:10px 0 0">找不到密钥？在 <a data-lookup href="https://gumroad.com/license-key-lookup" target="_blank" rel="noopener noreferrer">Gumroad 许可证查询页</a> 输入购买邮箱，Gumroad 会把含密钥的收据发到该邮箱。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- logged in -->
+  <section id="view-member" hidden>
+    <div class="card acct">
+      <div>
+        <div class="row"><b id="acct-email"></b> <span class="badge off" id="acct-badge">未激活</span></div>
+        <div class="muted small" id="acct-detail"></div>
+      </div>
+      <div class="row">
+        <button type="button" class="btn ghost" id="btn-refresh">刷新状态</button>
+        <button type="button" class="btn ghost" id="btn-logout">退出登录</button>
+      </div>
+    </div>
+
+    <div class="card" id="activate-box" hidden>
+      <h2 style="margin:0 0 6px;font-size:19px">激活会员资格</h2>
+      <p class="muted" id="activate-hint" style="margin:0">输入你购买「令狐复利社」时 Gumroad 发放的许可证密钥。密钥在购买收据和 <a data-lib href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 的产品内容页中。</p>
+      <form class="form" id="form-activate">
+        <label for="ac-key">Gumroad 许可证密钥</label>
+        <div class="row"><input id="ac-key" type="text" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" style="flex:1;min-width:220px" required /><button class="btn gold" type="submit">激活</button></div>
+      </form>
+      <p class="muted small">找不到密钥？在 <a data-lookup href="https://gumroad.com/license-key-lookup" target="_blank" rel="noopener noreferrer">Gumroad 许可证查询页</a> 输入购买邮箱，Gumroad 会把收据（含密钥）发到该邮箱。</p>
+      <div class="msg" id="member-msg" role="status"></div>
+    </div>
+
+    <section id="library" hidden>
+      <div class="tools">
+        <input id="lib-q" type="search" placeholder="搜索会员资料包" autocomplete="off" aria-label="搜索会员资料包" />
+        <div class="pills" id="lib-pills" role="group" aria-label="资料分类"></div>
+      </div>
+      <div class="row" style="justify-content:space-between"><span class="muted small" id="lib-count"></span><span class="muted small">按更新时间排序，最新在前</span></div>
+      <div class="grid" id="lib-grid" aria-live="polite"></div>
+    </section>
+  </section>
+</main>
+
+<script src="../assets/member-config.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="members.js?v=1"></script>
+</body>
+</html>

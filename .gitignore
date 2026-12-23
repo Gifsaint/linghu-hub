@@ -1,0 +1,3 @@
+*.sql
+!supabase/migrations/*.sql
+member-packs*.sql
