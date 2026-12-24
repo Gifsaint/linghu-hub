@@ -24,6 +24,9 @@ export function startMock({ port = 0 } = {}) {
     sentEmails: [],     // captured Resend requests
     resendFail: false,
     linkSeq: 1, emailStatus: [],
+    founding: [], mailLog: [],
+    appsScript: [],       // captured Apps Script sender requests
+    appsScriptFail: false,
   };
   const uuid = () => "00000000-0000-4000-8000-" + String(state.seq++).padStart(12, "0");
   // supabase-js checks that access tokens look like JWTs, so mock tokens are unsigned JWT-shaped strings.
@@ -37,7 +40,7 @@ export function startMock({ port = 0 } = {}) {
   }
   function readBody(req) { return new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); }); }
 
-  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus }[name]; }
+  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus, member_founding: state.founding, member_mail_log: state.mailLog }[name]; }
 
   function match(row, params) {
     for (const [k, v] of params) {
@@ -96,6 +99,26 @@ export function startMock({ port = 0 } = {}) {
       if (state.resendFail) return send(res, 500, { message: "mock failure" });
       state.sentEmails.push({ auth: req.headers.authorization, ...JSON.parse(raw) });
       return send(res, 200, { id: "mock-email-" + state.sentEmails.length });
+    }
+
+    // ---- Apps Script web app (Gmail sender) mock: POST -> 302 -> GET result, like Google ----
+    if (path === "/macros/s/mock/exec" && req.method === "POST") {
+      let b = {}; try { b = JSON.parse(raw); } catch {}
+      state.appsScript.push(b);
+      let out;
+      if (state.appsScriptFail) out = { ok: false, error: "mock_failure" };
+      else if (b.secret !== "apps-script-mock-secret-0123456789abcdef") out = { ok: false, error: "unauthorized" };
+      else {
+        state.sentEmails.push({ via: "apps_script", to: [b.to], text: "验证码：" + b.code + "\n或打开登录链接：" + b.link, subject: "令狐复利社会员登录验证码：" + b.code });
+        out = { ok: true };
+      }
+      const id = "res" + state.appsScript.length + "-" + Math.random().toString(36).slice(2);
+      state.appsResults = state.appsResults || {}; state.appsResults[id] = out;
+      res.writeHead(302, { Location: "/macros/echo?id=" + id }); return res.end();
+    }
+    if (path === "/macros/echo") {
+      const out = (state.appsResults || {})[u.searchParams.get("id")] || { ok: false };
+      return send(res, 200, out);
     }
 
     // ---- GoTrue ----

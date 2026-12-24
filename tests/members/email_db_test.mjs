@@ -47,8 +47,10 @@ try {
   await db.exec(mig("20261223000200_member_settings.sql"));
   await db.exec(mig("20261224000100_email_login.sql"));
   await db.exec(mig("20261224000100_email_login.sql"));
+  await db.exec(mig("20261224000200_founding_members.sql"));
+  await db.exec(mig("20261224000200_founding_members.sql"));
 } catch (e) { err = e.message; }
-ok(!err, "all three migrations apply; email login migration is idempotent", err);
+ok(!err, "all four migrations apply; email login and founding migrations are idempotent", err);
 await db.exec("insert into public.member_email_status (email, active, state) values ('x@example.com', true, 'active')");
 for (const role of ["anon", "authenticated"]) {
   for (const t of ["member_email_status", "member_email_overview", "member_packs"]) {
@@ -67,5 +69,43 @@ for (const role of ["anon", "authenticated"]) {
   const r = await db.query("select * from public.member_email_status");
   await db.exec("reset role");
   ok(r.rows.length === 1, "service_role (Edge Function) can read member_email_status");
+}
+
+// founding members table
+await db.exec("insert into public.member_founding (email) values ('  Founder@Test.Example ')")
+{
+  const r = await db.query("select email, active, plan from public.member_founding");
+  ok(r.rows.length === 1 && r.rows[0].email === "founder@test.example" && r.rows[0].active === true && r.rows[0].plan === "lifetime", "founding email stored normalized, active lifetime by default", JSON.stringify(r.rows));
+}
+for (const role of ["anon", "authenticated"]) {
+  let denied = false, rows = -1;
+  try { await db.exec("set role " + role); const r = await db.query("select * from public.member_founding"); rows = r.rows.length; } catch { denied = true; }
+  await db.exec("reset role");
+  ok(denied || rows === 0, role + " cannot read member_founding", "rows=" + rows);
+  let w = false;
+  try { await db.exec("set role " + role); await db.exec("insert into public.member_founding (email) values ('evil@example.com')"); } catch { w = true; }
+  await db.exec("reset role");
+  ok(w, role + " cannot insert into member_founding");
+  let u = false;
+  try { await db.exec("set role " + role); await db.exec("update public.member_founding set active = false"); } catch { u = true; }
+  await db.exec("reset role");
+  ok(u, role + " cannot update member_founding");
+  let d = false, rows2 = -1;
+  try { await db.exec("set role " + role); const r = await db.query("select * from public.member_mail_log"); rows2 = r.rows.length; } catch { d = true; }
+  await db.exec("reset role");
+  ok(d || rows2 === 0, role + " cannot read member_mail_log");
+  const pol = await db.query("select count(*)::int as n from pg_policies where tablename in ('member_founding','member_mail_log')");
+  ok(pol.rows[0].n === 0, "no RLS policies on member_founding / member_mail_log");
+}
+{
+  await db.exec("set role service_role");
+  const r = await db.query("select * from public.member_founding");
+  await db.exec("insert into public.member_mail_log (sender) values ('apps_script')");
+  await db.exec("reset role");
+  ok(r.rows.length === 1, "service_role (Edge Function) can read member_founding and write member_mail_log");
+}
+{
+  const migText = fs.readFileSync(new URL("../../supabase/migrations/20261224000200_founding_members.sql", import.meta.url), "utf8");
+  ok(!/@/.test(migText), "founding migration contains no email addresses (seed lives only in the database)");
 }
 console.log("\n" + pass + " passed, " + fail + " failed");

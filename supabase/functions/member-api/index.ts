@@ -8,11 +8,17 @@
 //   verify_code {email, code} -> checks the code with Supabase Auth and returns the session.
 //   status / library        -> logged-in user; membership re-checked with Gumroad by the user's email.
 //
-// Secrets (Edge Functions -> Secrets), all required for login emails to go out:
-//   GUMROAD_ACCESS_TOKEN   Gumroad API access token with the view_sales scope (sales lookup by email)
-//   RESEND_API_KEY         Resend API key (sends the login email)
-//   LOGIN_EMAIL_FROM       verified sender, e.g. "令狐复利社 <members@your-domain>"
+// Secrets (Edge Functions -> Secrets):
+//   Email sender, one of:
+//     APPS_SCRIPT_URL + APPS_SCRIPT_SECRET   Google Apps Script web app that sends from the owner's Gmail
+//                                            (no domain needed; see supabase/apps-script/ and docs/EMAIL_LOGIN_SETUP.md)
+//     RESEND_API_KEY + LOGIN_EMAIL_FROM      Resend (needs a domain the owner controls)
+//   Membership check:
+//     GUMROAD_ACCESS_TOKEN   optional. Gumroad API access token with view_sales (sales lookup by email).
+//                            Without it, only active rows in public.member_founding (owner-verified buyers) can log in;
+//                            every other email gets the same generic answer and no access.
 // Optional:
+//   APPS_SCRIPT_DAILY_LIMIT  default 80 (login emails per rolling 24 h through the Gmail sender)
 //   MEMBER_SITE_URL        default https://gifsaint.github.io/linghu-hub/members/
 //   ALLOWED_ORIGINS        default https://gifsaint.github.io
 //   RECHECK_HOURS          default 6
@@ -41,8 +47,12 @@ const GRACE_MS = 72 * 3600e3;
 const PRODUCTS = { membership: "rsidll", lifetime: "xaeolo" };
 
 const gumroadToken = () => env("GUMROAD_ACCESS_TOKEN").trim();
-const senderReady = () => !!(env("RESEND_API_KEY").trim() && env("LOGIN_EMAIL_FROM").trim());
-const loginConfigured = () => !!gumroadToken() && senderReady();
+const resendReady = () => !!(env("RESEND_API_KEY").trim() && env("LOGIN_EMAIL_FROM").trim());
+const appsScriptReady = () => /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:\/])/.test(env("APPS_SCRIPT_URL").trim()) && env("APPS_SCRIPT_SECRET").trim().length >= 32;
+const senderReady = () => appsScriptReady() || resendReady();
+// Founding members (public.member_founding) can log in without a Gumroad token, so only a sender is required.
+const loginConfigured = () => senderReady();
+const APPS_SCRIPT_DAILY_LIMIT = () => Math.max(0, Number(env("APPS_SCRIPT_DAILY_LIMIT", "80")) || 0);
 
 const GENERIC_SENT = "如果这个邮箱购买过会员，登录邮件已发送。请打开购买邮箱，输入邮件里的 6 位验证码，或点击登录链接。邮件可能在垃圾邮件里。";
 const NOT_CONFIGURED = { ok: false, error: "login_not_configured", message: "会员登录功能正在配置中，请稍后再试或联系令狐。" };
@@ -180,6 +190,18 @@ async function saveRow(email: string, res: any, extra: Record<string, unknown> =
   };
   await db("member_email_status?on_conflict=email", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) });
 }
+/** Owner-verified founding member record, or null. Never throws: a missing table means "no record". */
+async function loadFounding(email: string) {
+  try {
+    const rows = await db("member_founding?email=eq." + encodeURIComponent(email) + "&select=email,active,plan");
+    return rows[0] || null;
+  } catch (e) {
+    console.error("member_founding lookup failed", (e as Error).message);
+    return null;
+  }
+}
+const foundingResult = (f: any) => ({ active: true, state: "active", reason: f.plan === "membership" ? "founding_membership" : "lifetime", productKey: f.plan === "membership" ? "membership" : "lifetime", saleId: null });
+
 async function loadOverride(userId: string) {
   const rows = await db("member_overrides?user_id=eq." + userId + "&select=access");
   return rows[0]?.access ?? null;
@@ -189,6 +211,17 @@ async function currentAccess(user: any) {
   const email = normalizeEmail(user.email);
   let row = await loadRow(email);
   const override = await loadOverride(user.id);
+  if (override !== "block") {
+    const founding = await loadFounding(email);
+    if (founding && founding.active) {
+      const frow = { ...(row || {}), email, active: true, state: "active", reason: foundingResult(founding).reason, product_key: foundingResult(founding).productKey, access_until: null };
+      return { decision: { active: true, state: "active", needsRecheck: false }, row: frow, override };
+    }
+    // A founding record switched off by the owner closes access unless Gumroad can confirm a purchase.
+    if (founding && !founding.active && !gumroadToken() && override !== "grant") {
+      return { decision: { active: false, state: "revoked", needsRecheck: false }, row, override };
+    }
+  }
   let d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
   if (d.needsRecheck && gumroadToken() && override !== "block") {
     try {
@@ -262,6 +295,31 @@ async function generateLoginCode(email: string) {
 
 // ---------- email ----------
 function esc(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)); }
+async function sendViaAppsScript(email: string, otp: string, link: string) {
+  const payload = JSON.stringify({ secret: env("APPS_SCRIPT_SECRET").trim(), to: email, code: otp, link });
+  const init: RequestInit = { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, redirect: "manual" };
+  let r = await fetch(env("APPS_SCRIPT_URL").trim(), init);
+  // Apps Script answers a POST with a 302 to script.googleusercontent.com; the result is read there with GET.
+  for (let i = 0; i < 3 && [301, 302, 303, 307, 308].includes(r.status); i++) {
+    const loc = r.headers.get("location");
+    if (!loc) break;
+    const next = new URL(loc, env("APPS_SCRIPT_URL").trim());
+    if (!/(^|\.)google(usercontent)?\.com$/.test(next.hostname) && next.host !== new URL(env("APPS_SCRIPT_URL").trim()).host) throw new Error("apps_script_bad_redirect");
+    await r.body?.cancel().catch(() => {});
+    r = await fetch(next.toString(), { method: "GET", redirect: "manual" });
+  }
+  const text = await r.text();
+  let d: any = null;
+  try { d = JSON.parse(text); } catch { d = null; }
+  if (!r.ok || !d || d.ok !== true) throw new Error("apps_script_send_failed_" + r.status + "_" + (d?.error || "no_json"));
+}
+
+async function appsScriptSentLast24h() {
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const rows = await db("member_mail_log?sender=eq.apps_script&created_at=gte." + since + "&select=id");
+  return (rows as any[]).length;
+}
+
 async function sendLoginEmail(email: string, otp: string, link: string) {
   const subject = "令狐复利社会员登录验证码：" + otp;
   const html = '<div style="font-family:-apple-system,PingFang SC,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a">'
@@ -273,6 +331,14 @@ async function sendLoginEmail(email: string, otp: string, link: string) {
     + '<p style="color:#666;font-size:13px">如果按钮无法打开，请回到会员中心输入上面的验证码。<br>如果这不是你本人的操作，忽略这封邮件即可。</p>'
     + '<p style="color:#666;font-size:13px">我是令狐，我们会员资料库见。</p></div>';
   const text = "令狐复利社 · 会员登录\n\n验证码：" + otp + "（有效期内使用，只能使用一次）\n\n或打开登录链接：" + link + "\n\n如果这不是你本人的操作，忽略这封邮件即可。";
+  if (appsScriptReady()) {
+    // Daily cap for the Gmail sender. Counted before sending; if the log cannot be read, send anyway.
+    let sent = 0;
+    try { sent = await appsScriptSentLast24h(); } catch (e) { console.error("member_mail_log read failed", (e as Error).message); }
+    if (sent >= APPS_SCRIPT_DAILY_LIMIT()) throw new Error("apps_script_daily_limit");
+    await db("member_mail_log", { method: "POST", body: JSON.stringify({ sender: "apps_script" }) }).catch(() => {});
+    return await sendViaAppsScript(email, otp, link);
+  }
   const r = await fetch(RESEND + "/emails", {
     method: "POST",
     headers: { Authorization: "Bearer " + env("RESEND_API_KEY").trim(), "Content-Type": "application/json" },
@@ -298,10 +364,18 @@ async function requestLogin(req: Request, body: any, ipKey: string) {
   if (emReqs[0] && Date.now() - Date.parse(emReqs[0].created_at) < 60e3) return generic;
 
   let res: any;
-  try { res = await checkEmailWithGumroad(email); }
-  catch (e) {
-    console.error("gumroad lookup failed", (e as Error).message);
-    return json(req, 502, { ok: false, error: "gumroad_unavailable", message: "暂时无法向 Gumroad 核实会员资格，请稍后再试。" });
+  const founding = await loadFounding(email);
+  if (founding && founding.active) {
+    res = foundingResult(founding);
+  } else if (gumroadToken()) {
+    try { res = await checkEmailWithGumroad(email); }
+    catch (e) {
+      console.error("gumroad lookup failed", (e as Error).message);
+      return json(req, 502, { ok: false, error: "gumroad_unavailable", message: "暂时无法向 Gumroad 核实会员资格，请稍后再试。" });
+    }
+  } else {
+    // No Gumroad token: only founding members can be recognised. Everyone else gets the generic answer.
+    res = { active: false, state: "not_found", reason: "no_gumroad_token" };
   }
   if (!res.active) {
     // Record status for known emails only if a row exists; never create accounts or send mail for non-members.
