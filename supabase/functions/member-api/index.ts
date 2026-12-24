@@ -1,44 +1,51 @@
-// 令狐复利社 member-api: one Edge Function for membership activation, status and the member library.
-// Gumroad product_ids are read from the protected table public.member_settings
-//   gumroad_product_id_membership  product_id of rsidll (monthly / annual), shown in the License key block
-//   gumroad_product_id_lifetime    product_id of xaeolo (lifetime)
-// While either is empty, activation and password reset fail closed.
-// Optional function secrets (not required):
-//   ALLOWED_ORIGINS                optional, comma separated; default https://gifsaint.github.io
-//   RECHECK_HOURS                  optional, default 6
-//   GUMROAD_API_BASE               optional, for local tests only
-// Provided by Supabase automatically: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY
+// 令狐复利社 member-api: purchase-email login + member library.
+//
+// Flow (approved 2026-12-24): the member enters only the email used to buy on Gumroad.
+//   request_login {email}  -> check Gumroad sales for that email (paid, not refunded / charged back / disputed,
+//                             subscription still within its paid period). If valid, create the auth user if needed
+//                             (confirmed, no password) and email a 6-digit code + one-click login link.
+//                             The response is always the same generic message, so it never reveals who bought.
+//   verify_code {email, code} -> checks the code with Supabase Auth and returns the session.
+//   status / library        -> logged-in user; membership re-checked with Gumroad by the user's email.
+//
+// Secrets (Edge Functions -> Secrets), all required for login emails to go out:
+//   GUMROAD_ACCESS_TOKEN   Gumroad API access token with the view_sales scope (sales lookup by email)
+//   RESEND_API_KEY         Resend API key (sends the login email)
+//   LOGIN_EMAIL_FROM       verified sender, e.g. "令狐复利社 <members@your-domain>"
+// Optional:
+//   MEMBER_SITE_URL        default https://gifsaint.github.io/linghu-hub/members/
+//   ALLOWED_ORIGINS        default https://gifsaint.github.io
+//   RECHECK_HOURS          default 6
+//   GUMROAD_API_BASE, RESEND_API_BASE   for local tests only
+// Provided by Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEYS, SUPABASE_ANON_KEY
 
 import {
-  normalizeLicenseKey, looksLikeLicenseKey, normalizeEmail, maskEmail,
-  evaluateLicense, pickBest, decideAccess, packView, sortPacksNewestFirst,
+  normalizeEmail, maskEmail, packView, sortPacksNewestFirst,
 } from "../_shared/membership_logic.js";
+import {
+  looksLikeEmail, saleProductKey, saleBelongsToEmail, evaluateSale, pickBestSale, decideEmailAccess,
+} from "../_shared/email_login_logic.js";
 
 const env = (k: string, d = "") => (Deno.env.get(k) ?? d);
 const SB_URL = env("SUPABASE_URL");
 function keyFromDict(name: string): string {
   try { const d = JSON.parse(env(name, "{}")); return d.default || (Object.values(d)[0] as string) || ""; } catch { return ""; }
 }
-// Prefer the new secret key; fall back to the legacy service_role key.
 const SERVICE = keyFromDict("SUPABASE_SECRET_KEYS") || env("SUPABASE_SERVICE_ROLE_KEY");
 const ANON = env("SUPABASE_ANON_KEY") || keyFromDict("SUPABASE_PUBLISHABLE_KEYS");
 const GUMROAD = env("GUMROAD_API_BASE", "https://api.gumroad.com");
+const RESEND = env("RESEND_API_BASE", "https://api.resend.com");
+const SITE_URL = env("MEMBER_SITE_URL", "https://gifsaint.github.io/linghu-hub/members/");
 const RECHECK_MS = Number(env("RECHECK_HOURS", "6")) * 3600e3;
 const GRACE_MS = 72 * 3600e3;
-type Products = { membership: string; lifetime: string };
-const SETTINGS_TTL_MS = 60e3;
-let settingsCache: { at: number; products: Products } | null = null;
-// Both product_ids from public.member_settings (service role only). Empty string = not configured.
-async function loadProducts(): Promise<Products> {
-  if (settingsCache && Date.now() - settingsCache.at < SETTINGS_TTL_MS) return settingsCache.products;
-  const rows: any[] = await db("member_settings?key=in.(gumroad_product_id_membership,gumroad_product_id_lifetime)&select=key,value");
-  const get = (k: string) => String(rows.find((r) => r.key === k)?.value ?? "").trim();
-  const products = { membership: get("gumroad_product_id_membership"), lifetime: get("gumroad_product_id_lifetime") };
-  settingsCache = { at: Date.now(), products };
-  return products;
-}
-const configured = (p: Products) => !!(p.membership && p.lifetime);
-const NOT_CONFIGURED = { ok: false, error: "activation_not_configured", message: "会员激活功能正在配置中，暂时无法验证许可证密钥，请稍后再试或联系令狐。" };
+const PRODUCTS = { membership: "rsidll", lifetime: "xaeolo" };
+
+const gumroadToken = () => env("GUMROAD_ACCESS_TOKEN").trim();
+const senderReady = () => !!(env("RESEND_API_KEY").trim() && env("LOGIN_EMAIL_FROM").trim());
+const loginConfigured = () => !!gumroadToken() && senderReady();
+
+const GENERIC_SENT = "如果这个邮箱购买过会员，登录邮件已发送。请打开购买邮箱，输入邮件里的 6 位验证码，或点击登录链接。邮件可能在垃圾邮件里。";
+const NOT_CONFIGURED = { ok: false, error: "login_not_configured", message: "会员登录功能正在配置中，请稍后再试或联系令狐。" };
 
 function cors(req: Request) {
   const allowed = env("ALLOWED_ORIGINS", "https://gifsaint.github.io").split(",").map((s) => s.trim()).filter(Boolean);
@@ -67,16 +74,13 @@ async function db(path: string, init: RequestInit = {}) {
   if (!r.ok) throw new Error("db " + r.status + " " + (typeof data === "string" ? data : JSON.stringify(data)));
   return data;
 }
-const svcHeaders = () => ({ apikey: SERVICE, Authorization: "Bearer " + SERVICE });
+const svcHeaders = () => ({ apikey: SERVICE, Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" });
 
-// The function verifies the caller's user token itself (the gateway JWT check is off because
-// forgot-password is called before login with only the publishable key, which is not a JWT).
 async function getUser(req: Request) {
   const auth = req.headers.get("authorization") || "";
   const m = auth.match(/^Bearer\s+(\S+)\s*$/i);
   if (!m) return null;
   const tok = m[1];
-  // an API key (publishable / anon / secret) is not a user session
   if (/^sb_(publishable|secret)_/.test(tok) || tok === ANON || tok === SERVICE) return null;
   const r = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: ANON, Authorization: "Bearer " + tok } });
   if (!r.ok) return null;
@@ -90,94 +94,135 @@ async function sha256(s: string) {
 }
 async function ipHash(req: Request) {
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
-  return (await sha256("linghu|" + ip)).slice(0, 32);
+  return "ip:" + (await sha256("linghu|" + ip)).slice(0, 28);
+}
+async function emailHash(email: string) {
+  return "em:" + (await sha256("linghu-email|" + email)).slice(0, 28);
 }
 
-// ---------- Gumroad ----------
-async function verifyWithGumroad(products: Products, productKey: string, key: string) {
-  const body = new URLSearchParams({ license_key: key, increment_uses_count: "false" });
-  const pid = (products as any)[productKey] as string;
-  if (!pid) return { productKey, active: false, state: "error", reason: "product_id_not_configured" };
-  if (pid.includes("=") || pid.length > 12) body.set("product_id", pid); else body.set("product_permalink", pid);
-  try {
-    const r = await fetch(GUMROAD + "/v2/licenses/verify", { method: "POST", body, headers: { Accept: "application/json" } });
-    let data: any = null;
-    try { data = await r.json(); } catch { data = null; }
-    if (r.status >= 500 || r.status === 429) return { productKey, active: false, state: "error", reason: "gumroad_http_" + r.status };
-    return { productKey, ...evaluateLicense(productKey, r.status, data) };
-  } catch {
-    return { productKey, active: false, state: "error", reason: "gumroad_unreachable" };
+// ---------- rate limits (member_attempts; keys are hashes, no plain emails stored) ----------
+async function countAttempts(key: string, kinds: string[], sinceMs: number) {
+  const since = new Date(Date.now() - sinceMs).toISOString();
+  const rows = await db("member_attempts?ip_hash=eq." + encodeURIComponent(key) + "&kind=in.(" + kinds.join(",") + ")&created_at=gte." + since + "&select=id,created_at&order=created_at.desc");
+  return rows as any[];
+}
+async function logAttempt(key: string, kind: string, ok: boolean, userId: string | null = null) {
+  await db("member_attempts", { method: "POST", body: JSON.stringify({ user_id: userId, ip_hash: key, kind, ok }) }).catch(() => {});
+}
+
+// ---------- Gumroad sales lookup ----------
+async function gumroadGet(path: string) {
+  const r = await fetch(GUMROAD + path, { headers: { Authorization: "Bearer " + gumroadToken(), Accept: "application/json" } });
+  if (r.status === 401 || r.status === 403) throw new Error("gumroad_auth_" + r.status);
+  if (!r.ok) throw new Error("gumroad_http_" + r.status);
+  const d = await r.json();
+  if (d && d.success === false) throw new Error("gumroad_unsuccessful");
+  return d;
+}
+
+async function salesByEmail(email: string) {
+  const sales: any[] = [];
+  let pageKey = "";
+  for (let i = 0; i < 10; i++) {
+    const q = new URLSearchParams({ email });
+    if (pageKey) q.set("page_key", pageKey);
+    const d = await gumroadGet("/v2/sales?" + q.toString());
+    sales.push(...(d.sales || []));
+    pageKey = d.next_page_key || "";
+    if (!pageKey) break;
   }
-}
-async function checkKey(products: Products, key: string) {
-  const results: any[] = await Promise.all([verifyWithGumroad(products, "membership", key), verifyWithGumroad(products, "lifetime", key)]);
-  const best: any = { ...pickBest(results) };
-  if (!best.productKey) best.productKey = (results.find((r) => r.state === best.state) || results[0]).productKey;
-  return best;
+  return sales;
 }
 
-// ---------- membership state ----------
-async function loadLicenses(userId: string) {
-  return await db("member_licenses?user_id=eq." + userId + "&select=*");
+async function subscribersByEmail(product: string, email: string) {
+  const subs: any[] = [];
+  let pageKey = "";
+  for (let i = 0; i < 10; i++) {
+    const q = new URLSearchParams({ email, paginated: "true" });
+    if (pageKey) q.set("page_key", pageKey);
+    const d = await gumroadGet("/v2/products/" + encodeURIComponent(product) + "/subscribers?" + q.toString());
+    subs.push(...(d.subscribers || []));
+    pageKey = d.next_page_key || "";
+    if (!pageKey) break;
+  }
+  return subs;
+}
+
+/** Current membership of an email according to Gumroad. Throws if Gumroad cannot be reached. */
+async function checkEmailWithGumroad(email: string) {
+  const sales = (await salesByEmail(email)).filter((s) => saleBelongsToEmail(s, email) && saleProductKey(s, PRODUCTS));
+  let subs: any[] | null = null;
+  const results: any[] = [];
+  for (const s of sales) {
+    const pk = saleProductKey(s, PRODUCTS)!;
+    let sub: any = null;
+    if (pk === "membership") {
+      if (subs === null) subs = await subscribersByEmail(PRODUCTS.membership, email);
+      sub = subs.find((x) => x.id && x.id === s.subscription_id) || subs.find((x) => normalizeEmail(x.email) === email) || null;
+    }
+    results.push({ productKey: pk, saleId: s.id || null, purchasedAt: s.created_at || null, ...evaluateSale(pk, s, sub) });
+  }
+  const best: any = pickBestSale(results);
+  return { ...best, purchases: results.length };
+}
+
+// ---------- stored status ----------
+async function loadRow(email: string) {
+  const rows = await db("member_email_status?email=eq." + encodeURIComponent(email) + "&select=*");
+  return rows[0] || null;
+}
+async function saveRow(email: string, res: any, extra: Record<string, unknown> = {}) {
+  const now = new Date().toISOString();
+  const row = {
+    email, active: !!res.active, state: res.active ? "active" : (res.state || "not_found"), reason: res.reason ?? null,
+    product_key: res.productKey ?? null, recurrence: res.recurrence ?? null, access_until: res.accessUntil ?? null,
+    sale_id: res.saleId ?? null, verified_at: now, updated_at: now, ...extra,
+  };
+  await db("member_email_status?on_conflict=email", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) });
 }
 async function loadOverride(userId: string) {
   const rows = await db("member_overrides?user_id=eq." + userId + "&select=access");
   return rows[0]?.access ?? null;
 }
-async function refreshLicenses(rows: any[], products: Products) {
-  for (const l of rows) {
-    const res: any = await verifyWithGumroad(products, l.product_key, l.license_key);
-    if (res.state === "error") continue; // keep previous status; grace window handled in decideAccess
-    await db("member_licenses?id=eq." + l.id, {
-      method: "PATCH",
-      body: JSON.stringify({
-        state: res.active ? "active" : res.state, reason: res.reason, access_until: res.accessUntil,
-        purchase_email: res.purchaseEmail ?? l.purchase_email, verified_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      }),
-    });
+
+async function currentAccess(user: any) {
+  const email = normalizeEmail(user.email);
+  let row = await loadRow(email);
+  const override = await loadOverride(user.id);
+  let d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
+  if (d.needsRecheck && gumroadToken() && override !== "block") {
+    try {
+      const res = await checkEmailWithGumroad(email);
+      await saveRow(email, res, { user_id: user.id });
+      row = await loadRow(email);
+      d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
+    } catch (e) {
+      console.error("gumroad recheck failed", (e as Error).message);
+      // keep last known status; decideEmailAccess closes access after the grace window
+    }
   }
-}
-async function currentAccess(userId: string, products: Products) {
-  let licenses = await loadLicenses(userId);
-  const override = await loadOverride(userId);
-  let d: any = decideAccess(licenses, override, Date.now(), RECHECK_MS, GRACE_MS);
-  // while the product_ids are not configured, keep the stored status (grace window still applies)
-  if (d.needsRecheck.length && configured(products)) {
-    await refreshLicenses(d.needsRecheck, products);
-    licenses = await loadLicenses(userId);
-    d = decideAccess(licenses, override, Date.now(), RECHECK_MS, GRACE_MS);
-  }
-  return { decision: d, licenses, override };
+  return { decision: d, row, override };
 }
 
-function statusPayload(user: any, decision: any, licenses: any[]) {
-  const sorted = [...licenses].sort((a: any, b: any) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)));
-  const row = decision.row || sorted[0] || null;
+function planOf(row: any, override: any) {
+  if (row?.active && row.product_key === "lifetime") return "lifetime";
+  if (row?.active && row.product_key === "membership") return row.recurrence === "yearly" ? "yearly" : "monthly";
+  return override === "grant" ? "granted" : null;
+}
+function statusPayload(user: any, decision: any, row: any, override: any) {
   return {
     account_email: user.email,
     active: !!decision.active,
     state: decision.state,
-    plan: decision.plan,
+    plan: decision.active ? planOf(row, override) : null,
     membership: row ? {
       product: row.product_key, recurrence: row.recurrence, state: row.state, reason: row.reason,
-      purchase_email: maskEmail(row.purchase_email || ""), access_until: row.access_until, verified_at: row.verified_at,
-      bound_at: row.created_at,
+      purchase_email: maskEmail(row.email || ""), access_until: row.access_until, verified_at: row.verified_at,
     } : null,
-    licenses: licenses.map((l: any) => ({ product: l.product_key, state: l.state, verified_at: l.verified_at })),
   };
 }
 
-async function tooManyAttempts(userId: string, ip: string) {
-  const since = new Date(Date.now() - 3600e3).toISOString();
-  const a = await db("member_attempts?user_id=eq." + userId + "&ok=is.false&created_at=gte." + since + "&select=id");
-  const b = await db("member_attempts?ip_hash=eq." + ip + "&ok=is.false&created_at=gte." + since + "&select=id");
-  return a.length >= 8 || b.length >= 20;
-}
-async function logAttempt(userId: string | null, ip: string, kind: string, ok: boolean) {
-  await db("member_attempts", { method: "POST", body: JSON.stringify({ user_id: userId, ip_hash: ip, kind, ok }) }).catch(() => {});
-}
-
-// ---------- password reset with license key (works without custom SMTP) ----------
+// ---------- Supabase Auth admin ----------
 async function findUserByEmail(email: string) {
   for (let page = 1; page <= 50; page++) {
     const rr = await fetch(SB_URL + "/auth/v1/admin/users?page=" + page + "&per_page=200", { headers: svcHeaders() });
@@ -190,89 +235,145 @@ async function findUserByEmail(email: string) {
   }
   return null;
 }
-
-async function resetWithLicense(req: Request, body: any, ip: string) {
-  const email = normalizeEmail(body.email);
-  const key = normalizeLicenseKey(body.license_key);
-  const pw = typeof body.new_password === "string" ? body.new_password : "";
-  const generic = { ok: false, error: "reset_failed", message: "邮箱或许可证密钥不匹配，或该密钥尚未绑定到这个账号。" };
-  if (!email || !looksLikeLicenseKey(key) || pw.length < 8) return json(req, 400, { ok: false, error: "bad_input", message: "请填写注册邮箱、许可证密钥和至少 8 位的新密码。" });
-  if (!configured(await loadProducts())) return json(req, 503, NOT_CONFIGURED);
-  if (await tooManyAttempts("00000000-0000-0000-0000-000000000000", ip)) return json(req, 429, { ok: false, error: "rate_limited", message: "尝试次数过多，请 1 小时后再试。" });
-  const rows = await db("member_licenses?license_key=eq." + encodeURIComponent(key) + "&select=user_id");
-  const user = await findUserByEmail(email);
-  if (!rows.length || !user || rows[0].user_id !== user.id) {
-    await logAttempt(null, ip, "reset", false);
-    return json(req, 400, generic);
-  }
-  const r = await fetch(SB_URL + "/auth/v1/admin/users/" + user.id, {
-    method: "PUT", headers: { ...svcHeaders(), "Content-Type": "application/json" },
-    body: JSON.stringify({ password: pw }),
+async function ensureUser(email: string) {
+  const existing = await findUserByEmail(email);
+  if (existing) return existing;
+  const r = await fetch(SB_URL + "/auth/v1/admin/users", {
+    method: "POST", headers: svcHeaders(),
+    body: JSON.stringify({ email, email_confirm: true }),
   });
-  if (!r.ok) return json(req, 500, { ok: false, error: "server_error", message: "重设失败，请稍后再试。" });
-  await logAttempt(user.id, ip, "reset", true);
-  return json(req, 200, { ok: true, message: "密码已重设，请用新密码登录。" });
+  if (r.ok) return await r.json();
+  // raced with another request: look again
+  const again = await findUserByEmail(email);
+  if (again) return again;
+  throw new Error("create_user_failed_" + r.status);
+}
+async function generateLoginCode(email: string) {
+  const r = await fetch(SB_URL + "/auth/v1/admin/generate_link", {
+    method: "POST", headers: svcHeaders(),
+    body: JSON.stringify({ type: "magiclink", email }),
+  });
+  if (!r.ok) throw new Error("generate_link_failed_" + r.status);
+  const d = await r.json();
+  const p = d.properties || d;
+  if (!p.hashed_token || !p.email_otp) throw new Error("generate_link_no_token");
+  return { hashedToken: String(p.hashed_token), otp: String(p.email_otp) };
 }
 
-// ---------- handler ----------
+// ---------- email ----------
+function esc(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!)); }
+async function sendLoginEmail(email: string, otp: string, link: string) {
+  const subject = "令狐复利社会员登录验证码：" + otp;
+  const html = '<div style="font-family:-apple-system,PingFang SC,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a">'
+    + '<h2 style="margin:0 0 12px">令狐复利社 · 会员登录</h2>'
+    + '<p>你的登录验证码（有效期内使用，只能使用一次）：</p>'
+    + '<p style="font-size:32px;letter-spacing:8px;font-weight:700;margin:12px 0">' + esc(otp) + '</p>'
+    + '<p>或者直接点击下面的按钮登录：</p>'
+    + '<p><a href="' + esc(link) + '" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#d4a52a;color:#1a1204;font-weight:700;text-decoration:none">登录会员资料库</a></p>'
+    + '<p style="color:#666;font-size:13px">如果按钮无法打开，请回到会员中心输入上面的验证码。<br>如果这不是你本人的操作，忽略这封邮件即可。</p>'
+    + '<p style="color:#666;font-size:13px">我是令狐，我们会员资料库见。</p></div>';
+  const text = "令狐复利社 · 会员登录\n\n验证码：" + otp + "（有效期内使用，只能使用一次）\n\n或打开登录链接：" + link + "\n\n如果这不是你本人的操作，忽略这封邮件即可。";
+  const r = await fetch(RESEND + "/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env("RESEND_API_KEY").trim(), "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env("LOGIN_EMAIL_FROM").trim(), to: [email], subject, html, text }),
+  });
+  if (!r.ok) throw new Error("email_send_failed_" + r.status);
+}
+
+// ---------- actions ----------
+async function requestLogin(req: Request, body: any, ipKey: string) {
+  const email = normalizeEmail(body.email);
+  if (!looksLikeEmail(email)) return json(req, 400, { ok: false, error: "bad_email", message: "请输入正确的邮箱地址。" });
+  if (!loginConfigured()) return json(req, 503, NOT_CONFIGURED);
+  const emKey = await emailHash(email);
+  // per IP: 20 requests / hour; per email: 5 / hour and at most one email per 60 s
+  const ipReqs = await countAttempts(ipKey, ["login_request"], 3600e3);
+  if (ipReqs.length >= 20) return json(req, 429, { ok: false, error: "rate_limited", message: "请求太频繁，请 1 小时后再试。" });
+  const emReqs = await countAttempts(emKey, ["login_request"], 3600e3);
+  await logAttempt(ipKey, "login_request", true);
+  await logAttempt(emKey, "login_request", true);
+  const generic = json(req, 200, { ok: true, message: GENERIC_SENT });
+  if (emReqs.length >= 5) return generic;
+  if (emReqs[0] && Date.now() - Date.parse(emReqs[0].created_at) < 60e3) return generic;
+
+  let res: any;
+  try { res = await checkEmailWithGumroad(email); }
+  catch (e) {
+    console.error("gumroad lookup failed", (e as Error).message);
+    return json(req, 502, { ok: false, error: "gumroad_unavailable", message: "暂时无法向 Gumroad 核实会员资格，请稍后再试。" });
+  }
+  if (!res.active) {
+    // Record status for known emails only if a row exists; never create accounts or send mail for non-members.
+    const row = await loadRow(email);
+    if (row) await saveRow(email, res);
+    return generic;
+  }
+  try {
+    const user = await ensureUser(email);
+    const { hashedToken, otp } = await generateLoginCode(email);
+    const link = SITE_URL.replace(/#.*$/, "") + "#login_token=" + encodeURIComponent(hashedToken);
+    await sendLoginEmail(email, otp, link);
+    await saveRow(email, res, { user_id: user.id });
+    await logAttempt(emKey, "login_sent", true, user.id);
+  } catch (e) {
+    // Same generic answer as for non-members, so a send failure cannot reveal that this email bought.
+    console.error("login email failed", (e as Error).message);
+    return generic;
+  }
+  return generic;
+}
+
+async function verifyCode(req: Request, body: any, ipKey: string) {
+  const email = normalizeEmail(body.email);
+  const code = String(body.code ?? "").replace(/\s+/g, "");
+  if (!looksLikeEmail(email) || !/^\d{6,10}$/.test(code)) return json(req, 400, { ok: false, error: "bad_input", message: "请输入邮箱和邮件里的 6 位验证码。" });
+  const fails = await countAttempts(ipKey, ["verify_code"], 3600e3);
+  if (fails.filter((x: any) => true).length >= 30) return json(req, 429, { ok: false, error: "rate_limited", message: "尝试次数过多，请稍后再试。" });
+  const r = await fetch(SB_URL + "/auth/v1/verify", {
+    method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "magiclink", email, token: code }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) {
+    await logAttempt(ipKey, "verify_code", false);
+    return json(req, 401, { ok: false, error: "bad_code", message: "验证码不正确或已过期，请重新获取。" });
+  }
+  const user = d.user || {};
+  if (user.id) await db("member_email_status?email=eq." + encodeURIComponent(normalizeEmail(user.email || email)), { method: "PATCH", body: JSON.stringify({ last_login_at: new Date().toISOString(), user_id: user.id }) }).catch(() => {});
+  return json(req, 200, {
+    ok: true,
+    session: { access_token: d.access_token, refresh_token: d.refresh_token, expires_in: d.expires_in, expires_at: d.expires_at, token_type: d.token_type || "bearer" },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, 405, { ok: false, error: "method_not_allowed" });
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
   const action = String(body.action || "");
-  const ip = await ipHash(req);
+  const ipKey = await ipHash(req);
 
   try {
-    if (action === "reset_with_license") return await resetWithLicense(req, body, ip);
+    if (action === "login_config") return json(req, 200, { ok: true, ready: loginConfigured() });
+    if (action === "request_login") return await requestLogin(req, body, ipKey);
+    if (action === "verify_code") return await verifyCode(req, body, ipKey);
 
     const user = await getUser(req);
     if (!user) return json(req, 401, { ok: false, error: "not_logged_in", message: "请先登录。" });
-    const products = await loadProducts();
-
-    if (action === "activate") {
-      if (!configured(products)) return json(req, 503, NOT_CONFIGURED);
-      const key = normalizeLicenseKey(body.license_key);
-      if (!looksLikeLicenseKey(key)) return json(req, 400, { ok: false, error: "bad_key_format", message: "许可证密钥格式不对，请从 Gumroad 收据或资料库中完整复制。" });
-      if (await tooManyAttempts(user.id, ip)) return json(req, 429, { ok: false, error: "rate_limited", message: "尝试次数过多，请 1 小时后再试。" });
-      const existing = await db("member_licenses?license_key=eq." + encodeURIComponent(key) + "&select=user_id");
-      if (existing.length && existing[0].user_id !== user.id) {
-        await logAttempt(user.id, ip, "activate", false);
-        return json(req, 409, { ok: false, error: "key_bound_elsewhere", message: "这个许可证密钥已经绑定到另一个账号。请用当时注册的账号登录，或联系令狐。" });
-      }
-      const res: any = await checkKey(products, key);
-      if (res.state === "error") return json(req, 502, { ok: false, error: "gumroad_unavailable", message: "暂时无法连接 Gumroad 验证，请稍后再试。" });
-      if (res.state === "not_found") {
-        await logAttempt(user.id, ip, "activate", false);
-        return json(req, 404, { ok: false, error: "license_not_found", message: "没有找到这个许可证密钥。请确认复制完整，或在 Gumroad 资料库里查看。" });
-      }
-      const row = {
-        user_id: user.id, license_key: key, product_key: res.productKey, gumroad_product_id: res.productId, sale_id: res.saleId,
-        purchase_email: res.purchaseEmail, recurrence: res.recurrence, state: res.active ? "active" : res.state, reason: res.reason,
-        access_until: res.accessUntil, purchased_at: res.purchasedAt, verified_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      };
-      await db("member_licenses?on_conflict=license_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(row) });
-      await logAttempt(user.id, ip, "activate", !!res.active);
-      const { decision, licenses } = await currentAccess(user.id, products);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, licenses) });
-    }
 
     if (action === "status") {
-      const { decision, licenses } = await currentAccess(user.id, products);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, licenses) });
+      const { decision, row, override } = await currentAccess(user);
+      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override) });
     }
 
     if (action === "library") {
-      const { decision, licenses } = await currentAccess(user.id, products);
-      if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, licenses) });
+      const { decision, row, override } = await currentAccess(user);
+      if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, row, override) });
       const packs = await db("member_packs?published=is.true&select=slug,title,category,description,format,pack_date,featured,is_free,sort_order,created_at,folder_url,zip_url");
       const sorted = sortPacksNewestFirst(packs);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, licenses), packs: sorted.map((p: any) => packView(p, true)) });
-    }
-
-    if (action === "unbind") {
-      await db("member_licenses?user_id=eq." + user.id, { method: "DELETE" });
-      return json(req, 200, { ok: true });
+      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => packView(p, true)) });
     }
 
     return json(req, 400, { ok: false, error: "unknown_action" });

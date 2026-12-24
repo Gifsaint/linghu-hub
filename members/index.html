@@ -81,7 +81,7 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
   <section class="hero">
     <div class="kicker">LINGHU · MEMBERSHIP</div>
     <h1><span>令狐复利社</span> · 会员中心</h1>
-    <p id="hero-sub">会员登录后可随时查看全部会员资料包和后续上新。</p>
+    <p id="hero-sub">用购买会员时填写的邮箱登录，即可随时查看和下载全部会员资料包和后续上新。</p>
   </section>
 
   <!-- preparing mode -->
@@ -95,50 +95,30 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
   <section id="view-auth" hidden>
     <div class="auth-grid">
       <div class="card">
-        <div class="tabs" role="tablist">
-          <button type="button" data-tab="login" class="on" role="tab">登录</button>
-          <button type="button" data-tab="register" role="tab">注册</button>
-        </div>
-        <form class="form" id="form-login">
-          <label for="li-email">邮箱</label>
-          <input id="li-email" type="email" autocomplete="email" required />
-          <label for="li-pw">密码</label>
-          <input id="li-pw" type="password" autocomplete="current-password" required />
+        <h2 style="margin:0 0 6px;font-size:20px">会员登录</h2>
+        <div class="msg info show" id="login-not-ready" hidden>会员登录功能正在配置中，暂时无法发送登录邮件。已购买的会员可以先前往 <a href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 查看资料。</div>
+        <form class="form" id="form-email">
+          <p class="muted small" style="margin:0">输入你在 Gumroad <b>购买会员时填写的邮箱</b>，我们会把登录验证码和登录链接发到这个邮箱。不用注册，不用密码，也不用许可证密钥。</p>
+          <label for="em-email">购买邮箱</label>
+          <input id="em-email" type="email" autocomplete="email" inputmode="email" required />
+          <button class="btn gold" type="submit">发送登录邮件</button>
+        </form>
+        <form class="form" id="form-code" hidden>
+          <p class="muted small" style="margin:0">登录邮件已发送至 <b id="code-email"></b>（如果这个邮箱购买过会员）。请输入邮件里的 6 位验证码。</p>
+          <label for="em-code">6 位验证码</label>
+          <input id="em-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required style="letter-spacing:.3em;font-size:20px" />
           <button class="btn gold" type="submit">登录</button>
-          <p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="to-forgot">忘记密码？</a></p>
-        </form>
-        <form class="form" id="form-register" hidden>
-          <label for="rg-email">邮箱（建议使用购买时填写的邮箱）</label>
-          <input id="rg-email" type="email" autocomplete="email" required />
-          <label for="rg-pw">设置密码（至少 8 位）</label>
-          <input id="rg-pw" type="password" autocomplete="new-password" minlength="8" required />
-          <label for="rg-pw2">再输入一次密码</label>
-          <input id="rg-pw2" type="password" autocomplete="new-password" minlength="8" required />
-          <button class="btn gold" type="submit">注册并登录</button>
-          <p class="muted small" style="margin:10px 0 0">注册后需要输入 Gumroad 许可证密钥来激活会员资格。只填写别人的购买邮箱无法获得会员权限。</p>
-        </form>
-        <form class="form" id="form-forgot" hidden>
-          <p class="muted small" style="margin:0">用<b>注册邮箱 + 已绑定的 Gumroad 许可证密钥</b>重设密码。</p>
-          <label for="fg-email">注册邮箱</label>
-          <input id="fg-email" type="email" autocomplete="email" required />
-          <label for="fg-key">Gumroad 许可证密钥</label>
-          <input id="fg-key" type="text" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" required />
-          <label for="fg-pw">新密码（至少 8 位）</label>
-          <input id="fg-pw" type="password" autocomplete="new-password" minlength="8" required />
-          <button class="btn gold" type="submit">重设密码</button>
-          <p class="small" style="text-align:center;margin:12px 0 0"><a href="#" id="to-login">返回登录</a></p>
-          <p class="muted small">还没绑定过许可证密钥？请直接重新注册一个新账号并绑定，或联系令狐。</p>
+          <p class="small row" style="justify-content:center;margin:12px 0 0"><a href="#" id="btn-resend" onclick="return false">重新发送</a><span class="muted">·</span><a href="#" id="btn-change-email" onclick="return false">换一个邮箱</a></p>
         </form>
         <div class="msg" id="auth-msg" role="status"></div>
       </div>
       <div class="help">
-        <h3>第一次使用？三步进入会员资料库</h3>
+        <h3>两步进入会员资料库</h3>
         <ol>
-          <li>在这里用邮箱注册一个会员账号并登录。</li>
-          <li>输入你的 <b>Gumroad 许可证密钥</b>激活会员。密钥在 Gumroad 购买收据和 <a data-lib href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 的产品内容页里。</li>
-          <li>以后每次打开本页登录，就能看到全部会员资料和最新上新。</li>
+          <li>输入购买会员时填写的邮箱，点「发送登录邮件」。</li>
+          <li>打开邮箱，输入 6 位验证码，或直接点邮件里的「登录会员资料库」按钮。</li>
         </ol>
-        <p class="muted small" style="margin:10px 0 0">找不到密钥？在 <a data-lookup href="https://gumroad.com/license-key-lookup" target="_blank" rel="noopener noreferrer">Gumroad 许可证查询页</a> 输入购买邮箱，Gumroad 会把含密钥的收据发到该邮箱。</p>
+        <p class="muted small" style="margin:10px 0 0">没收到邮件？请查看垃圾邮件，或确认填写的是购买时的邮箱。仍然无法登录请联系令狐。</p>
       </div>
     </div>
   </section>
@@ -156,14 +136,9 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
       </div>
     </div>
 
-    <div class="card" id="activate-box" hidden>
-      <h2 style="margin:0 0 6px;font-size:19px">激活会员资格</h2>
-      <p class="muted" id="activate-hint" style="margin:0">输入你购买「令狐复利社」时 Gumroad 发放的许可证密钥。密钥在购买收据和 <a data-lib href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 的产品内容页中。</p>
-      <form class="form" id="form-activate">
-        <label for="ac-key">Gumroad 许可证密钥</label>
-        <div class="row"><input id="ac-key" type="text" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" style="flex:1;min-width:220px" required /><button class="btn gold" type="submit">激活</button></div>
-      </form>
-      <p class="muted small">找不到密钥？在 <a data-lookup href="https://gumroad.com/license-key-lookup" target="_blank" rel="noopener noreferrer">Gumroad 许可证查询页</a> 输入购买邮箱，Gumroad 会把收据（含密钥）发到该邮箱。</p>
+    <div class="card" id="no-access" hidden>
+      <h2 style="margin:0 0 6px;font-size:19px">暂时无法查看会员资料</h2>
+      <p class="muted" id="no-access-text" style="margin:0"></p>
       <div class="msg" id="member-msg" role="status"></div>
     </div>
 
@@ -178,8 +153,8 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
   </section>
 </main>
 
-<script src="../assets/member-config.js?v=2"></script>
+<script src="../assets/member-config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="members.js?v=2"></script>
+<script src="members.js?v=3"></script>
 </body>
 </html>

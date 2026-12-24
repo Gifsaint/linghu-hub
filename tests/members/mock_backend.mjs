@@ -14,8 +14,21 @@ export function startMock({ port = 0 } = {}) {
       { key: "gumroad_product_id_lifetime", value: "" },
     ],
     seq: 1,
+    // purchase-email login
+    sales: [],          // Gumroad Sales API v2 rows
+    subscribers: {},    // product permalink -> [subscriber rows]
+    salesDown: false,
+    salesCalls: [],
+    links: {},          // hashed_token -> {email, otp, used}
+    otps: {},           // email|otp -> hashed_token
+    sentEmails: [],     // captured Resend requests
+    resendFail: false,
+    linkSeq: 1, emailStatus: [],
   };
   const uuid = () => "00000000-0000-4000-8000-" + String(state.seq++).padStart(12, "0");
+  // supabase-js checks that access tokens look like JWTs, so mock tokens are unsigned JWT-shaped strings.
+  const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const mkTok = (uid) => b64u({ alg: "HS256", typ: "JWT" }) + "." + b64u({ sub: uid, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600, n: Math.random() }) + ".mocksig";
 
   const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS" };
   function send(res, status, body, headers = {}) {
@@ -24,7 +37,7 @@ export function startMock({ port = 0 } = {}) {
   }
   function readBody(req) { return new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); }); }
 
-  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings }[name]; }
+  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus }[name]; }
 
   function match(row, params) {
     for (const [k, v] of params) {
@@ -35,6 +48,7 @@ export function startMock({ port = 0 } = {}) {
       if (op === "eq" && String(rv) !== val) return false;
       if (op === "is" && !(val === "false" ? rv === false : val === "true" ? rv === true : rv == null)) return false;
       if (op === "gte" && !(String(rv) >= val)) return false;
+      if (op === "in") { const list = val.replace(/^\(|\)$/g, "").split(","); if (!list.includes(String(rv))) return false; }
     }
     return true;
   }
@@ -62,6 +76,28 @@ export function startMock({ port = 0 } = {}) {
       return send(res, g.status, g.body);
     }
 
+    if (path === "/v2/sales") {
+      state.salesCalls.push(u.search);
+      if (state.salesDown) return send(res, 503, { success: false });
+      if ((req.headers.authorization || "") !== "Bearer gumtoken") return send(res, 401, { success: false, message: "Not authorized." });
+      const email = u.searchParams.get("email");
+      const rows = state.sales.filter((x) => !email || String(x.email).toLowerCase() === email.toLowerCase() || String(x.purchase_email || "").toLowerCase() === email.toLowerCase());
+      return send(res, 200, { success: true, sales: rows });
+    }
+    const subm = path.match(/^\/v2\/products\/([^/]+)\/subscribers$/);
+    if (subm) {
+      if (state.salesDown) return send(res, 503, { success: false });
+      if ((req.headers.authorization || "") !== "Bearer gumtoken") return send(res, 401, { success: false });
+      const email = (u.searchParams.get("email") || "").toLowerCase();
+      const rows = (state.subscribers[subm[1]] || []).filter((x) => !email || String(x.email).toLowerCase() === email);
+      return send(res, 200, { success: true, subscribers: rows });
+    }
+    if (path === "/emails" && req.method === "POST") {
+      if (state.resendFail) return send(res, 500, { message: "mock failure" });
+      state.sentEmails.push({ auth: req.headers.authorization, ...JSON.parse(raw) });
+      return send(res, 200, { id: "mock-email-" + state.sentEmails.length });
+    }
+
     // ---- GoTrue ----
     if (path === "/auth/v1/signup" && req.method === "POST") {
       const b = JSON.parse(raw);
@@ -70,7 +106,7 @@ export function startMock({ port = 0 } = {}) {
       if (String(b.password || "").length < 6) return send(res, 422, { msg: "Password should be at least 6 characters." });
       const user = { id: uuid(), email, password: b.password };
       state.users.push(user);
-      const tok = "tok-" + user.id; state.tokens[tok] = user.id;
+      const tok = mkTok(user.id); state.tokens[tok] = user.id;
       return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email, aud: "authenticated", role: "authenticated", identities: [{ id: user.id }] } });
     }
     if (path === "/auth/v1/token" && req.method === "POST") {
@@ -79,12 +115,12 @@ export function startMock({ port = 0 } = {}) {
         const uid = String(b.refresh_token || "").replace(/^r-/, "");
         const user = state.users.find((x) => x.id === uid);
         if (!user) return send(res, 400, { msg: "invalid refresh token" });
-        const tok = "tok-" + user.id; state.tokens[tok] = user.id;
+        const tok = mkTok(user.id); state.tokens[tok] = user.id;
         return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: b.refresh_token, user: { id: user.id, email: user.email, aud: "authenticated" } });
       }
       const user = state.users.find((x) => x.email === String(b.email || "").toLowerCase() && x.password === b.password);
       if (!user) return send(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
-      const tok = "tok-" + user.id; state.tokens[tok] = user.id;
+      const tok = mkTok(user.id); state.tokens[tok] = user.id;
       return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email: user.email, aud: "authenticated", role: "authenticated" } });
     }
     if (path === "/auth/v1/user") {
@@ -111,6 +147,39 @@ export function startMock({ port = 0 } = {}) {
       if (!user) return send(res, 404, {});
       const b = JSON.parse(raw); if (b.password) user.password = b.password;
       return send(res, 200, { id: user.id, email: user.email });
+    }
+    if (path === "/auth/v1/admin/users" && req.method === "POST") {
+      if (req.headers.apikey !== "service") return send(res, 401, {});
+      const b = JSON.parse(raw);
+      const email = String(b.email || "").toLowerCase();
+      if (state.users.some((x) => x.email === email)) return send(res, 422, { msg: "already registered" });
+      const user = { id: uuid(), email, password: null, confirmed: !!b.email_confirm };
+      state.users.push(user);
+      return send(res, 200, { id: user.id, email });
+    }
+    if (path === "/auth/v1/admin/generate_link" && req.method === "POST") {
+      if (req.headers.apikey !== "service") return send(res, 401, {});
+      const b = JSON.parse(raw);
+      const email = String(b.email || "").toLowerCase();
+      if (!state.users.some((x) => x.email === email)) return send(res, 404, { msg: "User not found" });
+      const n = state.linkSeq++;
+      const hashed = "hash-" + n + "-" + Math.random().toString(36).slice(2);
+      const otp = String(100000 + ((n * 7919) % 900000));
+      // a new link invalidates the previous one for this email (like Supabase: one active token per user)
+      for (const k of Object.keys(state.links)) if (state.links[k].email === email) state.links[k].used = true;
+      state.links[hashed] = { email, otp, used: false };
+      state.otps[email + "|" + otp] = hashed;
+      return send(res, 200, { id: "u", email, properties: { action_link: "http://mock/verify?token=" + hashed, hashed_token: hashed, email_otp: otp, verification_type: "magiclink", redirect_to: "" } });
+    }
+    if (path === "/auth/v1/verify" && req.method === "POST") {
+      const b = JSON.parse(raw);
+      let hashed = b.token_hash || (b.token && b.email ? state.otps[String(b.email).toLowerCase() + "|" + String(b.token)] : null);
+      const l = hashed ? state.links[hashed] : null;
+      if (!l || l.used || (b.email && String(b.email).toLowerCase() !== l.email)) return send(res, 403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+      l.used = true;
+      const user = state.users.find((x) => x.email === l.email);
+      const tok = mkTok(user.id); state.tokens[tok] = user.id;
+      return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email: user.email, aud: "authenticated", role: "authenticated" } });
     }
     if (path === "/auth/v1/settings") return send(res, 200, { external: { email: true } });
 
