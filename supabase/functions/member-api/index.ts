@@ -1,4 +1,6 @@
-// 令狐复利社 member-api: purchase-email login + member library.
+// 令狐复利社 member-api: member login + member library.
+// Since 2026-12-25: purchase email + password; first login through a personal single-use activation link.
+// The old email-code login (request_login / verify_code) is disabled unless EMAIL_CODE_LOGIN_ENABLED=true.
 //
 // Flow (approved 2026-12-24): the member enters only the email used to buy on Gumroad.
 //   request_login {email}  -> check Gumroad sales for that email (paid, not refunded / charged back / disputed,
@@ -421,6 +423,127 @@ async function verifyCode(req: Request, body: any, ipKey: string) {
   });
 }
 
+
+// ---------- password login + activation links (added 2026-12-25; the backend sends no email) ----------
+// Returning members: purchase email + password (checked by Supabase Auth).
+// First time / forgot password: the owner issues a personal single-use activation link
+// (scripts/members/member_admin.mjs). Only the SHA-256 of the token is stored in member_activation_tokens.
+const EMAIL_LOGIN_ENABLED = () => env("EMAIL_CODE_LOGIN_ENABLED").trim() === "true";
+const PW_MIN = 8, PW_MAX = 72;
+const BAD_LOGIN = { ok: false, error: "bad_credentials", message: "邮箱或密码不正确。如果还没有设置过密码，请使用令狐发给你的专属激活链接；忘记密码请联系令狐。" };
+const BAD_LINK = { ok: false, error: "bad_link", message: "这个激活链接无效、已使用或已过期。请联系令狐（gifsaint@gmail.com）重新获取。" };
+const TOO_MANY = { ok: false, error: "rate_limited", message: "尝试次数过多，请稍后再试。" };
+
+const TOKEN_RE = /^[A-Za-z0-9_-]{40,64}$/;
+
+async function passwordGrant(email: string, password: string) {
+  const r = await fetch(SB_URL + "/auth/v1/token?grant_type=password", {
+    method: "POST", headers: { apikey: ANON, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) return null;
+  return d;
+}
+const sessionOf = (d: any) => ({ access_token: d.access_token, refresh_token: d.refresh_token, expires_in: d.expires_in, expires_at: d.expires_at, token_type: d.token_type || "bearer" });
+
+async function passwordLogin(req: Request, body: any, ipKey: string) {
+  const email = normalizeEmail(body.email);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!looksLikeEmail(email) || !password || password.length > 200) return json(req, 400, { ok: false, error: "bad_input", message: "请输入购买邮箱和密码。" });
+  const emKey = await emailHash(email);
+  // per IP: 30 tries / 15 min; per email: 10 failed tries / 15 min
+  const ipTries = await countAttempts(ipKey, ["pw_login"], 900e3);
+  if (ipTries.length >= 30) return json(req, 429, TOO_MANY);
+  const emFails = (await countAttempts(emKey, ["pw_login"], 900e3)).filter((x: any) => !x.ok);
+  if (emFails.length >= 10) return json(req, 429, TOO_MANY);
+  await logAttempt(ipKey, "pw_login", true);
+  const d = await passwordGrant(email, password);
+  if (!d) {
+    await logAttempt(emKey, "pw_login", false);
+    return json(req, 401, BAD_LOGIN); // same answer for unknown email, no password set yet, and wrong password
+  }
+  const user = d.user || {};
+  if (user.id) await db("member_email_status?email=eq." + encodeURIComponent(normalizeEmail(user.email || email)), { method: "PATCH", body: JSON.stringify({ last_login_at: new Date().toISOString(), user_id: user.id }) }).catch(() => {});
+  return json(req, 200, { ok: true, session: sessionOf(d) });
+}
+
+async function findActivation(hash: string) {
+  const rows = await db("member_activation_tokens?token_hash=eq." + hash + "&select=email,purpose,expires_at,used_at,revoked_at");
+  const t = rows[0];
+  if (!t || t.used_at || t.revoked_at || Date.parse(t.expires_at) <= Date.now()) return null;
+  return t;
+}
+
+async function activationInfo(req: Request, body: any, ipKey: string) {
+  const token = String(body.token || "");
+  const tries = await countAttempts(ipKey, ["activation"], 3600e3);
+  if (tries.filter((x: any) => !x.ok).length >= 20) return json(req, 429, TOO_MANY);
+  if (!TOKEN_RE.test(token)) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
+  const t = await findActivation(await sha256(token));
+  if (!t) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
+  return json(req, 200, { ok: true, email_masked: maskEmail(t.email), purpose: t.purpose, expires_at: t.expires_at });
+}
+
+/** Is this email a member the owner recognises (founding list, owner grant, or a Gumroad purchase)? */
+async function emailIsMember(email: string, userId: string | null) {
+  const override = userId ? await loadOverride(userId) : null;
+  if (override === "block") return false;
+  const founding = await loadFounding(email);
+  if (founding) {
+    if (founding.active) return true;
+    if (!gumroadToken()) return override === "grant";
+  }
+  if (override === "grant") return true;
+  const row = await loadRow(email);
+  if (row && decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS).active && !gumroadToken()) return true;
+  if (gumroadToken()) {
+    try { const res = await checkEmailWithGumroad(email); if (res.active) { await saveRow(email, res, userId ? { user_id: userId } : {}); return true; } } catch (e) {
+      console.error("gumroad check failed during activation", (e as Error).message);
+      if (row && row.active) return true;
+    }
+  }
+  return false;
+}
+
+async function activate(req: Request, body: any, ipKey: string) {
+  const token = String(body.token || "");
+  const password = typeof body.password === "string" ? body.password : "";
+  const tries = await countAttempts(ipKey, ["activation"], 3600e3);
+  if (tries.filter((x: any) => !x.ok).length >= 20) return json(req, 429, TOO_MANY);
+  if (!TOKEN_RE.test(token)) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
+  if (password.length < PW_MIN || password.length > PW_MAX) return json(req, 400, { ok: false, error: "weak_password", message: "密码至少 " + PW_MIN + " 位，最多 " + PW_MAX + " 位。" });
+  const hash = await sha256(token);
+  const t = await findActivation(hash);
+  if (!t) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
+  const email = normalizeEmail(t.email);
+  const existing = await findUserByEmail(email);
+  if (!(await emailIsMember(email, existing?.id ?? null))) {
+    await logAttempt(ipKey, "activation", false);
+    return json(req, 403, { ok: false, error: "not_member", message: "这个邮箱目前没有有效的会员资格，请联系令狐。" });
+  }
+  // single use: consume atomically before changing the password
+  const consumed = await db("rpc/member_consume_activation", { method: "POST", body: JSON.stringify({ p_hash: hash }) });
+  if (!Array.isArray(consumed) || !consumed.length) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
+  try {
+    const user = existing || await ensureUser(email);
+    const r = await fetch(SB_URL + "/auth/v1/admin/users/" + user.id, { method: "PUT", headers: svcHeaders(), body: JSON.stringify({ password, email_confirm: true }) });
+    if (!r.ok) throw new Error("set_password_failed_" + r.status);
+    // a reset link also closes any other open links for this email
+    await db("member_activation_tokens?email=eq." + encodeURIComponent(email) + "&used_at=is.null&revoked_at=is.null", { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) }).catch(() => {});
+    const d = await passwordGrant(email, password);
+    await logAttempt(ipKey, "activation", true, user.id);
+    if (!d) return json(req, 200, { ok: true, session: null, message: "密码已设置，请用购买邮箱和密码登录。" });
+    return json(req, 200, { ok: true, session: sessionOf(d) });
+  } catch (e) {
+    console.error("activation failed", (e as Error).message);
+    return json(req, 500, { ok: false, error: "activation_failed", message: "设置密码时出错，这个链接可能已经失效，请联系令狐重新获取。" });
+  }
+}
+
+// Packs added after the first import (the original 43) are marked as new additions.
+const FIRST_IMPORT_END = Date.parse("2026-12-23T12:00:00Z");
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, 405, { ok: false, error: "method_not_allowed" });
@@ -430,9 +553,15 @@ Deno.serve(async (req) => {
   const ipKey = await ipHash(req);
 
   try {
-    if (action === "login_config") return json(req, 200, { ok: true, ready: loginConfigured() });
-    if (action === "request_login") return await requestLogin(req, body, ipKey);
-    if (action === "verify_code") return await verifyCode(req, body, ipKey);
+    if (action === "login_config") return json(req, 200, { ok: true, ready: true, mode: "password", email_code_login: EMAIL_LOGIN_ENABLED() && loginConfigured() });
+    if (action === "password_login") return await passwordLogin(req, body, ipKey);
+    if (action === "activation_info") return await activationInfo(req, body, ipKey);
+    if (action === "activation_set_password") return await activate(req, body, ipKey);
+    // Old email-code login stays in the code but is disabled unless EMAIL_CODE_LOGIN_ENABLED=true.
+    if (action === "request_login" || action === "verify_code") {
+      if (!EMAIL_LOGIN_ENABLED()) return json(req, 410, { ok: false, error: "email_code_login_disabled", message: "验证码登录已停用，请使用购买邮箱和密码登录。" });
+      return action === "request_login" ? await requestLogin(req, body, ipKey) : await verifyCode(req, body, ipKey);
+    }
 
     const user = await getUser(req);
     if (!user) return json(req, 401, { ok: false, error: "not_logged_in", message: "请先登录。" });
@@ -447,7 +576,7 @@ Deno.serve(async (req) => {
       if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, row, override) });
       const packs = await db("member_packs?published=is.true&select=slug,title,category,description,format,pack_date,featured,is_free,sort_order,created_at,folder_url,zip_url");
       const sorted = sortPacksNewestFirst(packs);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => packView(p, true)) });
+      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => ({ ...packView(p, true), recent: Date.parse(p.created_at) > FIRST_IMPORT_END })) });
     }
 
     return json(req, 400, { ok: false, error: "unknown_action" });

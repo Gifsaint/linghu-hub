@@ -25,6 +25,7 @@ export function startMock({ port = 0 } = {}) {
     resendFail: false,
     linkSeq: 1, emailStatus: [],
     founding: [], mailLog: [],
+    activation: [],       // member_activation_tokens
     appsScript: [],       // captured Apps Script sender requests
     appsScriptFail: false,
   };
@@ -40,7 +41,7 @@ export function startMock({ port = 0 } = {}) {
   }
   function readBody(req) { return new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); }); }
 
-  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus, member_founding: state.founding, member_mail_log: state.mailLog }[name]; }
+  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus, member_founding: state.founding, member_mail_log: state.mailLog, member_activation_tokens: state.activation }[name]; }
 
   function match(row, params) {
     for (const [k, v] of params) {
@@ -49,6 +50,7 @@ export function startMock({ port = 0 } = {}) {
       const val = rest.join(".");
       const rv = row[k];
       if (op === "eq" && String(rv) !== val) return false;
+      if (op === "gt" && !(String(rv) > val)) return false;
       if (op === "is" && !(val === "false" ? rv === false : val === "true" ? rv === true : rv == null)) return false;
       if (op === "gte" && !(String(rv) >= val)) return false;
       if (op === "in") { const list = val.replace(/^\(|\)$/g, "").split(","); if (!list.includes(String(rv))) return false; }
@@ -205,6 +207,28 @@ export function startMock({ port = 0 } = {}) {
       return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email: user.email, aud: "authenticated", role: "authenticated" } });
     }
     if (path === "/auth/v1/settings") return send(res, 200, { external: { email: true } });
+
+    // ---- PostgREST RPC ----
+    if (path === "/rest/v1/rpc/member_consume_activation" && req.method === "POST") {
+      if (req.headers.apikey !== "service") return send(res, 401, {});
+      const h = JSON.parse(raw).p_hash;
+      const t = state.activation.find((x) => x.token_hash === h && !x.used_at && !x.revoked_at && Date.parse(x.expires_at) > Date.now());
+      if (!t) return send(res, 200, []);
+      t.used_at = new Date().toISOString();
+      return send(res, 200, [{ email: t.email, purpose: t.purpose }]);
+    }
+    if (path === "/rest/v1/rpc/member_password_state" && req.method === "POST") {
+      if (req.headers.apikey !== "service") return send(res, 401, {});
+      const e = String(JSON.parse(raw).p_email || "").toLowerCase();
+      const u = state.users.find((x) => x.email === e);
+      return send(res, 200, u ? [{ user_id: u.id, has_password: !!u.password }] : []);
+    }
+    const del = path.match(/^\/auth\/v1\/admin\/users\/(.+)$/);
+    if (del && req.method === "DELETE") {
+      if (req.headers.apikey !== "service") return send(res, 401, {});
+      state.users = state.users.filter((x) => x.id !== del[1]);
+      return send(res, 200, {});
+    }
 
     // ---- PostgREST ----
     if (path.startsWith("/rest/v1/")) {

@@ -11,6 +11,7 @@ Deno.env.delete("LOGIN_EMAIL_FROM");
 Deno.env.set("APPS_SCRIPT_URL", base + "/macros/s/mock/exec");
 Deno.env.set("APPS_SCRIPT_SECRET", "apps-script-mock-secret-0123456789abcdef");
 Deno.env.set("APPS_SCRIPT_DAILY_LIMIT", "80");
+Deno.env.set("EMAIL_CODE_LOGIN_ENABLED", "true"); // legacy email-code login is disabled by default since 2026-12-25; this test covers the old path when re-enabled
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 400));
 const FN = "http://127.0.0.1:8000/";

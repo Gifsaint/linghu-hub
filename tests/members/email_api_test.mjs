@@ -13,6 +13,7 @@ Deno.env.set("ALLOWED_ORIGINS", "*");
 Deno.env.set("GUMROAD_ACCESS_TOKEN", "gumtoken");
 Deno.env.set("RESEND_API_KEY", "re_mock");
 Deno.env.set("LOGIN_EMAIL_FROM", "令狐复利社 <members@example.test>");
+Deno.env.set("EMAIL_CODE_LOGIN_ENABLED", "true"); // legacy email-code login is disabled by default since 2026-12-25; this test covers the old path when re-enabled
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 400));
 const FN = "http://127.0.0.1:8000/";

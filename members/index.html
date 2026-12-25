@@ -63,10 +63,27 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .rb{display:inline-flex;align-items:center;padding:5px 12px;border-radius:8px;border:1px solid rgba(24,230,222,.4);color:var(--cyan);font-size:12.5px;white-space:nowrap}
 .rb.pri{background:rgba(24,230,222,.12)}
+.pw{position:relative}.pw input{padding-right:64px}
+.pw .toggle{position:absolute;right:6px;top:6px;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:none;color:var(--txt2);font-size:12.5px}
+.linkbtn{background:none;border:0;padding:0;color:var(--cyan);font-size:13px}
+.forgot{margin-top:14px;padding:12px 14px;border-radius:10px;border:1px solid rgba(245,196,81,.35);background:var(--gold-dim);font-size:13.5px;color:var(--txt2)}
+.welcome{margin-top:20px;padding:22px 24px;border-radius:16px;border:1px solid rgba(245,196,81,.32);background:radial-gradient(600px 240px at 100% 0%,rgba(245,196,81,.12),transparent 60%),rgba(13,20,28,.82)}
+.welcome h2{margin:2px 0 6px;font-size:22px}.welcome p{margin:0;color:var(--txt2)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.stats div{flex:1 1 120px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(9,14,20,.5)}
+.stats small{display:block;color:var(--txt3);font-size:12px}.stats b{font-size:20px;color:#FFE3A1}
+.sec{margin-top:22px}
+.sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sec-h h2{margin:0;font-size:18px}.sec-h .n{color:var(--txt3);font-size:13px}.sec-h .d{color:var(--txt3);font-size:13px;flex-basis:100%}
+.sec.new .sec-h h2{color:#FFE3A1}
+.sec .grid{margin-top:12px}
+.rb{padding:8px 14px;font-size:13.5px;min-height:36px}
+.acts{gap:8px}
+.masked{font-family:var(--mono);color:#FFE3A1}
 .empty{grid-column:1/-1;padding:30px;text-align:center;border:1px dashed var(--line2);border-radius:14px;color:var(--txt2)}
 [hidden]{display:none!important}
 @media (max-width:960px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-grid{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 14px 40px}.hero{padding:20px 16px}h1{font-size:23px}.card{padding:16px}.top{padding:10px 14px}}
+@media (max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.welcome{padding:18px 16px}.welcome h2{font-size:20px}.acts{width:100%}.rb{flex:1;justify-content:center}.pk-foot{align-items:stretch}.wrap{padding:16px 14px 40px}.hero{padding:20px 16px}h1{font-size:23px}.card{padding:16px}.top{padding:10px 14px}}
 </style>
 </head>
 <body>
@@ -81,7 +98,7 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
   <section class="hero">
     <div class="kicker">LINGHU · MEMBERSHIP</div>
     <h1><span>令狐复利社</span> · 会员中心</h1>
-    <p id="hero-sub">用购买会员时填写的邮箱登录，即可随时查看和下载全部会员资料包和后续上新。</p>
+    <p id="hero-sub">用购买会员时填写的邮箱和你自己设置的密码登录，随时查看和下载全部会员资料。</p>
   </section>
 
   <!-- preparing mode -->
@@ -91,47 +108,82 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
     <a class="btn gold" id="prep-lib" href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">前往 Gumroad 资料库 ›</a>
   </section>
 
-  <!-- logged out -->
+  <!-- logged out: purchase email + password -->
   <section id="view-auth" hidden>
     <div class="auth-grid">
       <div class="card">
         <h2 style="margin:0 0 6px;font-size:20px">会员登录</h2>
-        <div class="msg info show" id="login-not-ready" hidden>会员登录功能正在配置中，暂时无法发送登录邮件。已购买的会员可以先前往 <a href="https://app.gumroad.com/library" target="_blank" rel="noopener noreferrer">Gumroad 资料库</a> 查看资料。</div>
-        <form class="form" id="form-email">
-          <p class="muted small" style="margin:0">输入你在 Gumroad <b>购买会员时填写的邮箱</b>，我们会把登录验证码和登录链接发到这个邮箱。不用注册，不用密码，也不用许可证密钥。</p>
-          <label for="em-email">购买邮箱</label>
-          <input id="em-email" type="email" autocomplete="email" inputmode="email" required />
-          <button class="btn gold" type="submit">发送登录邮件</button>
-        </form>
-        <form class="form" id="form-code" hidden>
-          <p class="muted small" style="margin:0">登录邮件已发送至 <b id="code-email"></b>（如果这个邮箱购买过会员）。请输入邮件里的 6 位验证码。</p>
-          <label for="em-code">6 位验证码</label>
-          <input id="em-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required style="letter-spacing:.3em;font-size:20px" />
+        <form class="form" id="form-login">
+          <p class="muted small" style="margin:0">输入你在 Gumroad <b>购买会员时填写的邮箱</b>和你设置的密码。</p>
+          <label for="lg-email">购买邮箱</label>
+          <input id="lg-email" type="email" autocomplete="username" inputmode="email" required />
+          <label for="lg-pass">密码</label>
+          <div class="pw"><input id="lg-pass" type="password" autocomplete="current-password" required /><button type="button" class="toggle" data-toggle="lg-pass" aria-label="显示密码">显示</button></div>
           <button class="btn gold" type="submit">登录</button>
-          <p class="small row" style="justify-content:center;margin:12px 0 0"><a href="#" id="btn-resend" onclick="return false">重新发送</a><span class="muted">·</span><a href="#" id="btn-change-email" onclick="return false">换一个邮箱</a></p>
         </form>
+        <p style="margin:14px 0 0"><button type="button" class="linkbtn" id="btn-forgot">第一次登录，或忘记密码？</button></p>
+        <div class="forgot" id="forgot-box" hidden>
+          <b style="color:#FFE3A1">第一次登录：</b>请打开令狐发给你的<b>专属激活链接</b>，设置自己的密码后就能进入资料库。<br />
+          <b style="color:#FFE3A1">忘记密码：</b>请联系令狐 <a href="mailto:gifsaint@gmail.com">gifsaint@gmail.com</a>，并告诉我你购买时用的邮箱，我会给你一个新的链接来重新设置密码。
+        </div>
         <div class="msg" id="auth-msg" role="status"></div>
       </div>
       <div class="help">
-        <h3>两步进入会员资料库</h3>
+        <h3>怎么进入会员资料库</h3>
         <ol>
-          <li>输入购买会员时填写的邮箱，点「发送登录邮件」。</li>
-          <li>打开邮箱，输入 6 位验证码，或直接点邮件里的「登录会员资料库」按钮。</li>
+          <li>第一次：打开令狐发给你的专属激活链接，设置自己的密码。</li>
+          <li>以后：用购买邮箱和密码登录，随时查看和下载全部资料。</li>
         </ol>
-        <p class="muted small" style="margin:10px 0 0">没收到邮件？请查看垃圾邮件，或确认填写的是购买时的邮箱。仍然无法登录请联系令狐。</p>
+        <p class="muted small" style="margin:10px 0 0">只输入邮箱不能登录，也不能设置密码。激活链接是你个人专用的，请不要转给别人。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- activation link: set password -->
+  <section id="view-activate" hidden>
+    <div class="auth-grid">
+      <div class="card">
+        <h2 style="margin:0 0 6px;font-size:20px" id="act-title">设置你的会员密码</h2>
+        <div id="act-body" hidden>
+          <p class="muted small" style="margin:0">这是 <b class="masked" id="act-email"></b> 的专属链接。设置密码后会直接进入你的会员资料库。以后用这个邮箱和密码登录。</p>
+          <form class="form" id="form-activate">
+            <label for="ac-pass">设置密码（至少 8 位）</label>
+            <div class="pw"><input id="ac-pass" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /><button type="button" class="toggle" data-toggle="ac-pass" aria-label="显示密码">显示</button></div>
+            <label for="ac-pass2">再输入一次密码</label>
+            <div class="pw"><input id="ac-pass2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required /></div>
+            <button class="btn gold" type="submit" id="act-submit">设置密码并进入资料库</button>
+          </form>
+        </div>
+        <div class="msg" id="act-msg" role="status"></div>
+        <p style="margin:14px 0 0"><a href="./" id="act-to-login">返回会员登录</a></p>
+      </div>
+      <div class="help">
+        <h3>小提示</h3>
+        <ol>
+          <li>密码至少 8 位，建议用一句你记得住的话。</li>
+          <li>激活链接只能用一次。设置好密码后，这个链接就不能再用了。</li>
+          <li>链接打不开或已过期，请联系令狐 <a href="mailto:gifsaint@gmail.com">gifsaint@gmail.com</a>。</li>
+        </ol>
       </div>
     </div>
   </section>
 
   <!-- logged in -->
   <section id="view-member" hidden>
+    <div class="welcome" id="welcome">
+      <div class="kicker">LINGHU · MEMBER LIBRARY</div>
+      <h2 id="welcome-title">欢迎回来</h2>
+      <p id="welcome-sub"></p>
+      <div class="stats" id="welcome-stats"></div>
+    </div>
+
     <div class="card acct">
       <div>
         <div class="row"><b id="acct-email"></b> <span class="badge off" id="acct-badge">未激活</span></div>
         <div class="muted small" id="acct-detail"></div>
       </div>
       <div class="row">
-        <button type="button" class="btn ghost" id="btn-refresh">刷新状态</button>
+        <button type="button" class="btn ghost" id="btn-refresh">刷新</button>
         <button type="button" class="btn ghost" id="btn-logout">退出登录</button>
       </div>
     </div>
@@ -144,17 +196,18 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
 
     <section id="library" hidden>
       <div class="tools">
-        <input id="lib-q" type="search" placeholder="搜索会员资料包" autocomplete="off" aria-label="搜索会员资料包" />
+        <input id="lib-q" type="search" placeholder="搜索资料包、工具或 Skill" autocomplete="off" aria-label="搜索会员资料包" />
         <div class="pills" id="lib-pills" role="group" aria-label="资料分类"></div>
       </div>
-      <div class="row" style="justify-content:space-between"><span class="muted small" id="lib-count"></span><span class="muted small">按更新时间排序，最新在前</span></div>
-      <div class="grid" id="lib-grid" aria-live="polite"></div>
+      <div class="row" style="justify-content:space-between"><span class="muted small" id="lib-count"></span><span class="muted small">下载链接都在 Google 云盘，点开即可查看或下载</span></div>
+      <div id="lib-sections" aria-live="polite"></div>
+      <div class="grid" id="lib-grid" hidden></div>
     </section>
   </section>
 </main>
 
-<script src="../assets/member-config.js?v=3"></script>
+<script src="../assets/member-config.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="members.js?v=3"></script>
+<script src="members.js?v=4"></script>
 </body>
 </html>

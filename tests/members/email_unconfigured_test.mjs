@@ -4,6 +4,7 @@ const mock = await startMock();
 const base = "http://127.0.0.1:" + mock.port;
 for (const [k, v] of Object.entries({ SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", GUMROAD_API_BASE: base, RESEND_API_BASE: base, ALLOWED_ORIGINS: "*" })) Deno.env.set(k, v);
 Deno.env.delete("GUMROAD_ACCESS_TOKEN"); Deno.env.delete("RESEND_API_KEY"); Deno.env.delete("LOGIN_EMAIL_FROM");
+Deno.env.set("EMAIL_CODE_LOGIN_ENABLED", "true"); // legacy email-code login is disabled by default since 2026-12-25; this test covers the old path when re-enabled
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 400));
 let pass = 0, fail = 0;
@@ -14,7 +15,7 @@ async function call(action, payload = {}) {
 }
 console.log("member-api without Gumroad token / email sender");
 let x = await call("login_config");
-ok(x.status === 200 && x.data.ready === false, "login_config reports not ready");
+ok(x.status === 200 && x.data.ready === true && x.data.mode === "password" && x.data.email_code_login === false, "login_config: password login is ready even without an email sender; email-code login not offered");
 x = await call("request_login", { email: "life@example.com" });
 ok(x.status === 503 && x.data.error === "login_not_configured" && /配置中/.test(x.data.message), "request_login fails closed with Chinese message", JSON.stringify(x));
 ok(mock.state.sentEmails.length === 0 && mock.state.users.length === 0 && mock.state.salesCalls.length === 0, "nothing sent, no account created, Gumroad not called");
