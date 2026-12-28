@@ -33,6 +33,7 @@ import {
 import {
   EARLY_MEMBER_FIELDS, earlyTeaserView, earlyMemberView,
 } from "../_shared/early_access_logic.js";
+import { PUBLIC_CATALOG_FIELDS, catalogSecrets, publicCatalogView } from "../_shared/public_catalog_logic.js";
 import {
   looksLikeEmail, saleProductKey, saleBelongsToEmail, evaluateSale, pickBestSale, decideEmailAccess,
 } from "../_shared/email_login_logic.js";
@@ -561,10 +562,28 @@ async function earlyAccessForMember() {
   return (rows as any[]).map(earlyMemberView);
 }
 
+// ---------- public pack catalog ----------
+async function publicCatalog(req: Request) {
+  // Read all published and unpublished rows internally so a private link copied from another pack is also detected.
+  const rows = await db("member_packs?select=" + [...PUBLIC_CATALOG_FIELDS, "published", "folder_url", "zip_url", "created_at"].join(",") +
+    "&order=pack_date.desc,sort_order.desc,created_at.desc,id.asc");
+  if (!Array.isArray(rows)) throw new Error("invalid catalog response");
+  const secrets = catalogSecrets(rows);
+  const packs = await Promise.all(rows.filter((r: any) => r.published === true).map((r: any) => publicCatalogView(r, secrets)));
+  return json(req, 200, { ok: true, count: packs.length, packs });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method === "GET") {
     const path = new URL(req.url).pathname.replace(/\/+$/, "");
+    if (/\/member-api\/public-catalog$/.test(path)) {
+      try { return await publicCatalog(req); }
+      catch (e) {
+        console.error("member-api public catalog error", (e as Error).message);
+        return json(req, 500, { ok: false, error: "server_error", message: "服务器出错，请稍后再试。" });
+      }
+    }
     if (/\/member-api\/early-access-teaser$/.test(path)) {
       try { return await earlyAccessTeaser(req); }
       catch (e) {
@@ -582,6 +601,7 @@ Deno.serve(async (req) => {
 
   try {
     if (action === "early_access_teaser") return await earlyAccessTeaser(req);
+    if (action === "public_catalog") return await publicCatalog(req);
     if (action === "login_config") return json(req, 200, { ok: true, ready: true, mode: "password", email_code_login: EMAIL_LOGIN_ENABLED() && loginConfigured() });
     if (action === "password_login") return await passwordLogin(req, body, ipKey);
     if (action === "activation_info") return await activationInfo(req, body, ipKey);
