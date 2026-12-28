@@ -381,6 +381,7 @@ body.mm-lock{overflow:hidden}
 @media (max-width:420px){.top{gap:8px}.mlogo{font-size:13px}.socials{gap:2px}.socials a{padding:6px}}
 @media (max-width:560px){.mb-login,.mm-login{flex-direction:column;align-items:stretch}.mb-login .ml-btn,.mm-login .ml-btn{width:100%}}
 </style>
+  <link rel="stylesheet" href="assets/early-access.css?v=1" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-15K6QK8C6S"></script>
   <script>
@@ -402,6 +403,7 @@ body.mm-lock{overflow:hidden}
       <a href="#tutorials" data-nav="catalog"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 11l4 2.5-4 2.5z"/></svg>课程目录<span class="cnt" id="cnt-all"></span></a>
       <a href="#workflows" data-nav="workflows"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><path d="M10 6h4M17.5 9v6M6.5 9v6a2 2 0 0 0 2 2H14"/></svg>工作流</a>
       <a href="#resources" data-nav="resources"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>资源库</a>
+      <a href="#early-access" data-nav="early-access"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>抢先看</a>
       <!-- MEMBER_LOGIN_SIDE_START -->
       <a class="ml-side" data-member-login href="members/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>会员登录</a>
       <!-- MEMBER_LOGIN_SIDE_END -->
@@ -455,6 +457,44 @@ body.mm-lock{overflow:hidden}
           <div class="stats"><div><b>20+</b>年一线工程</div><div><b id="stat-videos">20</b>部实战教程</div><div><b>4</b>个平台同步</div></div>
         </div>
       </section>
+
+      <!-- EARLY_ACCESS_START -->
+      <section class="sec" id="early-access" aria-labelledby="ea-title">
+        <div class="ea-panel">
+          <div class="ea-head">
+            <div>
+              <div class="ea-kicker">EARLY ACCESS // MEMBERS ONLY</div>
+              <h2 id="ea-title">抢先看 <span>· Early Access</span></h2>
+              <p>新片公开前，会员可提前观看完整视频，并同步领取当期交付资料。所有有效会员均可解锁。</p>
+            </div>
+            <span class="ea-count" id="ea-count">月付 · 年付 · 终身会员通用</span>
+          </div>
+          <div class="ea-grid" id="ea-grid">
+            <article class="ea-card ea-feature" data-ea-locked data-ea-title="会员抢先看" data-ea-slug="showcase">
+              <div class="ea-visual">
+                <span class="ea-badge">🔒 会员抢先看 · 已上锁</span>
+                <span class="ea-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg></span>
+                <div class="ea-terminal" aria-hidden="true"><span><b>ACCESS</b> // LOCKED</span><span>LINGHU AI LAB</span></div>
+              </div>
+              <div class="ea-body">
+                <div class="ea-time">每期新片公开前 · 会员第一时间解锁</div>
+                <h3>会员抢先看</h3>
+                <p class="ea-desc">新片公开前，即可抢先观看 YouTube 会员专属视频，并领取当期全套 AI Skill 交付包与置顶整理。</p>
+                <ul class="ea-perks">
+                  <li>提前观看会员专属完整视频</li>
+                  <li>第一时间领取当期全套 AI Skill 交付包</li>
+                  <li>同步查看当期置顶整理与使用说明</li>
+                </ul>
+                <div class="ea-actions">
+                  <button type="button" class="ea-join" aria-haspopup="dialog">加入会员立即解锁</button>
+                  <a class="ea-login" href="members/#early-access">已是会员？登录观看</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <!-- EARLY_ACCESS_END -->
 
       <div class="tabs" id="tabs" role="toolbar" aria-label="主题筛选"></div>
 
@@ -1003,7 +1043,12 @@ function closeModal(){
   setTimeout(function(){back.hidden=true},180);
   if(last&&last.focus)try{last.focus({preventScroll:true})}catch(e){}
 }
-window.LinghuMembership={open:openModal,close:closeModal};
+function openEarlyAccess(title,trigger){
+  openModal(null,trigger);
+  ctx.className="mm-ctx gold";
+  ctx.innerHTML='<span aria-hidden="true">🔒</span><span>加入「令狐复利社」即可解锁<b>'+esc(title)+'</b>：新片公开前抢先看专属视频，并同步领取当期交付资料包与置顶整理。月付、年付和终身会员均可观看。</span>';
+}
+window.LinghuMembership={open:openModal,close:closeModal,openEarlyAccess:openEarlyAccess};
 document.addEventListener("click",function(e){
   var t=e.target.closest("[data-unlock]");
   if(t){e.preventDefault();openModal(t.getAttribute("data-unlock"),t);return}
@@ -1022,6 +1067,8 @@ document.addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!back.hidden)closeModal()});
 })();
 </script>
+<script src="assets/member-config.js?v=4"></script>
+<script src="assets/early-access.js?v=1"></script>
 <!-- GA_TRACKING_START -->
 <script>
 /* GA4 custom events: CTA click tracking via one delegated listener (passive, never blocks navigation) */
