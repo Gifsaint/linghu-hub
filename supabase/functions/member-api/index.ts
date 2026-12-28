@@ -31,6 +31,9 @@ import {
   normalizeEmail, maskEmail, packView, sortPacksNewestFirst,
 } from "../_shared/membership_logic.js";
 import {
+  EARLY_MEMBER_FIELDS, earlyTeaserView, earlyMemberView,
+} from "../_shared/early_access_logic.js";
+import {
   looksLikeEmail, saleProductKey, saleBelongsToEmail, evaluateSale, pickBestSale, decideEmailAccess,
 } from "../_shared/email_login_logic.js";
 
@@ -66,7 +69,7 @@ function cors(req: Request) {
   return {
     "Access-Control-Allow-Origin": ok ? origin : allowed[0] || "https://gifsaint.github.io",
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Vary": "Origin",
   };
 }
@@ -544,15 +547,41 @@ async function activate(req: Request, body: any, ipKey: string) {
 // Packs added after the first import (the original 43) are marked as new additions.
 const FIRST_IMPORT_END = Date.parse("2026-12-23T12:00:00Z");
 
+// ---------- early access ----------
+const EARLY_ORDER = "&order=sort_order.desc,created_at.desc";
+
+async function earlyAccessTeaser(req: Request) {
+  // Private columns are read only to strip accidental copies from public fields; earlyTeaserView returns an allowlist.
+  const rows = await db("early_access_videos?is_active=is.true&select=" + EARLY_MEMBER_FIELDS.join(",") + EARLY_ORDER);
+  return json(req, 200, { ok: true, early_access: (rows as any[]).filter((r) => r.status !== "archived").map(earlyTeaserView) });
+}
+
+async function earlyAccessForMember() {
+  const rows = await db("early_access_videos?is_active=is.true&status=eq.early_access&select=" + EARLY_MEMBER_FIELDS.join(",") + EARLY_ORDER);
+  return (rows as any[]).map(earlyMemberView);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method === "GET") {
+    const path = new URL(req.url).pathname.replace(/\/+$/, "");
+    if (/\/member-api\/early-access-teaser$/.test(path)) {
+      try { return await earlyAccessTeaser(req); }
+      catch (e) {
+        console.error("member-api early access teaser error", (e as Error).message);
+        return json(req, 500, { ok: false, error: "server_error", message: "服务器出错，请稍后再试。" });
+      }
+    }
+    return json(req, 405, { ok: false, error: "method_not_allowed" });
+  }
   if (req.method !== "POST") return json(req, 405, { ok: false, error: "method_not_allowed" });
   let body: any = {};
   try { body = await req.json(); } catch { body = {}; }
-  const action = String(body.action || "");
+  const action = String(body?.action || "");
   const ipKey = await ipHash(req);
 
   try {
+    if (action === "early_access_teaser") return await earlyAccessTeaser(req);
     if (action === "login_config") return json(req, 200, { ok: true, ready: true, mode: "password", email_code_login: EMAIL_LOGIN_ENABLED() && loginConfigured() });
     if (action === "password_login") return await passwordLogin(req, body, ipKey);
     if (action === "activation_info") return await activationInfo(req, body, ipKey);
@@ -574,9 +603,26 @@ Deno.serve(async (req) => {
     if (action === "library") {
       const { decision, row, override } = await currentAccess(user);
       if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, row, override) });
-      const packs = await db("member_packs?published=is.true&select=slug,title,category,description,format,pack_date,featured,is_free,sort_order,created_at,folder_url,zip_url");
+      // Every active site member (monthly, yearly, lifetime, granted) gets early access.
+      // An early-access failure must not take down the existing pack library.
+      const [packs, early] = await Promise.all([
+        db("member_packs?published=is.true&select=slug,title,category,description,format,pack_date,featured,is_free,sort_order,created_at,folder_url,zip_url"),
+        earlyAccessForMember().then(
+          (items) => ({ early_access: items }),
+          (e) => {
+            console.error("member-api early access error", (e as Error).message);
+            return { early_access: [], early_access_error: true };
+          },
+        ),
+      ]);
       const sorted = sortPacksNewestFirst(packs);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => ({ ...packView(p, true), recent: Date.parse(p.created_at) > FIRST_IMPORT_END })) });
+      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => ({ ...packView(p, true), recent: Date.parse(p.created_at) > FIRST_IMPORT_END })), ...early });
+    }
+
+    if (action === "early_access") {
+      const { decision, row, override } = await currentAccess(user);
+      if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, row, override) });
+      return json(req, 200, { ok: true, early_access: await earlyAccessForMember() });
     }
 
     return json(req, 400, { ok: false, error: "unknown_action" });

@@ -35,7 +35,117 @@ var STATE_TEXT = {
 };
 var PLAN_TEXT = { lifetime: "创始终身会员", yearly: "年付会员", monthly: "月付会员", granted: "会员（站长授权）" };
 
+var libraryGeneration = 0;
+
+function clearEarlyAccess() {
+  var box = $("ea-member-content"), sec = $("early-access");
+  if (box) {
+    Array.prototype.forEach.call(box.querySelectorAll("iframe"), function (f) { f.removeAttribute("src"); f.remove(); });
+    box.replaceChildren();
+  }
+  if (sec) sec.hidden = true;
+}
+function eaHttps(v) {
+  try { var u = new URL(String(v || "")); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch (e) { return ""; }
+}
+function eaTime(v) {
+  var d = v ? new Date(v) : null;
+  if (!d || isNaN(d.getTime())) return "公开时间待公布";
+  var p = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+  return "公开时间 " + p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " (UTC+8)";
+}
+function eaGuide(text) {
+  var re = /https:\/\/[^\s<>"'，。！？；、）】」』]+/g;
+  var out = "", last = 0, m;
+  while ((m = re.exec(text)) !== null) {
+    out += esc(text.slice(last, m.index));
+    var raw = m[0], tail = "";
+    while (/[.,;:!?)\]]$/.test(raw)) { tail = raw.slice(-1) + tail; raw = raw.slice(0, -1); }
+    var u = eaHttps(raw);
+    out += u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(raw) + "</a>" + esc(tail) : esc(m[0]);
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
+function eaEpisode(item, i) {
+  var id = /^[A-Za-z0-9_-]{11}$/.test(String(item.unlisted_youtube_id || "")) ? String(item.unlisted_youtube_id) : "";
+  var watch = id ? "https://www.youtube.com/watch?v=" + id : "";
+  var pack = eaHttps(item.delivery_pack_url);
+  var guide = String(item.pinned_comment || "");
+  var long = guide.length > 220 || guide.split("\n").length > 7;
+  var title = String(item.title || "会员抢先看");
+  var player = id
+    ? '<div class="ea-player"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(id) + '" title="' + esc(title) + '" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div><div class="ea-video-foot"><a class="rb" href="' + esc(watch) + '" target="_blank" rel="noopener noreferrer">在 YouTube 打开 ↗</a></div>'
+    : '<div class="ea-empty">本期视频暂时无法播放，请稍后刷新。</div>';
+  var delivery = '<div class="ea-delivery"><h4>当期交付资料包</h4>' +
+    (pack ? '<p>会员专属，现在即可领取。</p><a class="btn gold" href="' + esc(pack) + '" target="_blank" rel="noopener noreferrer">' + esc(item.delivery_pack_title || "领取当期交付资料包") + "</a>"
+          : '<p style="margin:5px 0 0">本期交付资料包稍后更新。</p>') + "</div>";
+  var pinned = guide
+    ? '<div class="ea-guide"><div class="ea-guide-head"><h4>📌 当期置顶整理</h4><button type="button" class="ea-small" data-ea-copy="' + i + '">复制全文</button></div>' +
+      '<div class="ea-guide-text' + (long ? " collapsed" : "") + '" id="ea-guide-' + i + '">' + eaGuide(guide) + "</div>" +
+      '<div class="ea-guide-foot">' + (long ? '<button type="button" class="ea-small" data-ea-expand="' + i + '" aria-expanded="false" aria-controls="ea-guide-' + i + '">展开全文</button>' : "") +
+      '<span class="ea-copy-status" role="status"></span></div></div>'
+    : '<div class="ea-guide"><h4>📌 当期置顶整理</h4><p class="ea-sub">本期置顶整理稍后更新。</p></div>';
+  return '<article class="ea-episode"><div class="ea-episode-head"><div><h3>' + esc(title) + "</h3>" +
+    (item.subtitle ? '<p class="ea-sub">' + esc(item.subtitle) + "</p>" : "") +
+    '</div><span class="ea-schedule">' + esc(eaTime(item.scheduled_public_at)) + '</span></div><div class="ea-layout"><div>' + player +
+    '</div><div class="ea-side">' + delivery + pinned + "</div></div></article>";
+}
+var earlyGuides = [];
+function renderEarlyAccess(data) {
+  clearEarlyAccess();
+  earlyGuides = [];
+  if (!session || !data || !data.active) return;
+  var items = Array.isArray(data.early_access) ? data.early_access : [];
+  var box = $("ea-member-content");
+  if (data.early_access_error) {
+    box.innerHTML = '<p class="ea-empty">抢先看内容暂时加载失败，请点「刷新」重试。</p>';
+  } else if (!items.length) {
+    box.innerHTML = '<p class="ea-empty">抢先看专区已开启：每期新片公开前，不公开专属链接、当期交付资料包和置顶整理都会第一时间出现在这里。</p>';
+  } else {
+    earlyGuides = items.map(function (x) { return String(x.pinned_comment || ""); });
+    box.innerHTML = '<div class="ea-list">' + items.map(eaEpisode).join("") + "</div>";
+  }
+  $("early-access").hidden = false;
+  if (location.hash === "#early-access" && !eaScrolled) {
+    eaScrolled = true;
+    $("early-access").scrollIntoView({ block: "start" });
+  }
+}
+var eaScrolled = false;
+
+$("ea-member-content").addEventListener("click", async function (e) {
+  var ex = e.target.closest("[data-ea-expand]");
+  if (ex) {
+    var g = $("ea-guide-" + ex.getAttribute("data-ea-expand"));
+    if (!g) return;
+    var collapsed = g.classList.toggle("collapsed");
+    ex.textContent = collapsed ? "展开全文" : "收起";
+    ex.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    return;
+  }
+  var cp = e.target.closest("[data-ea-copy]");
+  if (!cp || !session) return;
+  var text = earlyGuides[Number(cp.getAttribute("data-ea-copy"))] || "";
+  var note = cp.closest(".ea-guide").querySelector(".ea-copy-status");
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      cp.closest(".ea-guide").appendChild(ta); ta.select();
+      var ok = document.execCommand("copy"); ta.remove();
+      if (!ok) throw new Error("copy failed");
+    }
+    note.textContent = "已复制";
+  } catch (err) { note.textContent = "复制失败，请手动选择文字复制。"; }
+});
+
 function clearLibraryDom() {
+  libraryGeneration++;
+  clearEarlyAccess(); earlyGuides = [];
   packs = []; lib = { q: "", cat: "all" };
   $("lib-sections").innerHTML = ""; $("lib-grid").innerHTML = ""; $("lib-pills").innerHTML = ""; $("lib-count").textContent = ""; $("lib-q").value = "";
   $("library").hidden = true;
@@ -86,22 +196,31 @@ function renderStatus() {
   $("no-access").hidden = !!s.active;
   if (!s.active) $("no-access-text").textContent = (STATE_TEXT[s.state] || "这个邮箱目前没有有效的会员资格") + "。如果你刚刚购买或续费，请稍后点「刷新」；如有疑问请联系令狐（gifsaint@gmail.com）。";
   $("library").hidden = !s.active;
-  if (!s.active) { packs = []; $("lib-sections").innerHTML = ""; $("lib-pills").innerHTML = ""; }
+  if (!s.active) { packs = []; $("lib-sections").innerHTML = ""; $("lib-pills").innerHTML = ""; clearEarlyAccess(); earlyGuides = []; }
   renderWelcome();
 }
 
 async function loadStatus() {
+  var gen = libraryGeneration;
   var r = await api("status");
-  if (r.status === 401) { await sb.auth.signOut({ scope: "local" }); return; }
+  if (gen !== libraryGeneration) return;
+  if (r.status === 401) { clearLibraryDom(); await sb.auth.signOut({ scope: "local" }); return; }
   status = r.data;
   renderStatus();
   if (status.active) await loadLibrary();
 }
 async function loadLibrary() {
-  var r = await api("library");
-  if (r.status === 200 && r.data.packs) { status = r.data; renderStatus(); packs = r.data.packs; renderWelcome(); renderPills(); renderPacks(); }
-  else if (r.status === 401) { await sb.auth.signOut({ scope: "local" }); }
-  else { packs = []; status = r.data && r.data.state ? r.data : status; renderStatus(); }
+  var gen = libraryGeneration;
+  var r;
+  try { r = await api("library"); }
+  catch (err) {
+    if (gen === libraryGeneration) { clearEarlyAccess(); earlyGuides = []; }
+    throw err;
+  }
+  if (gen !== libraryGeneration || !session) return; // logged out or switched account while loading
+  if (r.status === 200 && r.data.packs) { status = r.data; renderStatus(); packs = r.data.packs; renderWelcome(); renderPills(); renderPacks(); renderEarlyAccess(r.data); }
+  else if (r.status === 401) { clearLibraryDom(); await sb.auth.signOut({ scope: "local" }); }
+  else { clearEarlyAccess(); earlyGuides = []; packs = []; status = r.data && r.data.state ? r.data : status; renderStatus(); }
 }
 
 function cats() { var c = []; packs.forEach(function (p) { if (c.indexOf(p.category) < 0) c.push(p.category); }); return c; }
@@ -158,8 +277,10 @@ function renderPacks() {
 }
 
 var lastUid = null;
+var loggingOut = false;
 async function onSession(s) {
   var uid = s && s.user ? s.user.id : null;
+  if (loggingOut && s) return;
   if (uid !== lastUid) clearLibraryDom(); // never show the previous member's data
   lastUid = uid;
   session = s;
@@ -216,10 +337,12 @@ function bind() {
   });
 
   async function logout() {
-    clearLibraryDom();
+    loggingOut = true;
+    clearLibraryDom(); show("view-auth");
     try { await sb.auth.signOut({ scope: "local" }); } catch (e) {}
     session = null; status = null; lastUid = null;
     clearLibraryDom(); show("view-auth"); msg("auth-msg", "");
+    loggingOut = false;
   }
   $("btn-logout").addEventListener("click", logout); $("logout-top").addEventListener("click", logout);
   $("btn-refresh").addEventListener("click", function () { loadStatus(); });
