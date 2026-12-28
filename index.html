@@ -382,6 +382,7 @@ body.mm-lock{overflow:hidden}
 @media (max-width:560px){.mb-login,.mm-login{flex-direction:column;align-items:stretch}.mb-login .ml-btn,.mm-login .ml-btn{width:100%}}
 </style>
   <link rel="stylesheet" href="assets/early-access.css?v=1" />
+  <link rel="stylesheet" href="assets/pack-catalog.css?v=1" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-15K6QK8C6S"></script>
   <script>
@@ -402,8 +403,8 @@ body.mm-lock{overflow:hidden}
       <a href="#top" data-nav="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>首页</a>
       <a href="#tutorials" data-nav="catalog"><svg viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 11l4 2.5-4 2.5z"/></svg>课程目录<span class="cnt" id="cnt-all"></span></a>
       <a href="#workflows" data-nav="workflows"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><path d="M10 6h4M17.5 9v6M6.5 9v6a2 2 0 0 0 2 2H14"/></svg>工作流</a>
-      <a href="#resources" data-nav="resources"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>资源库</a>
       <a href="#early-access" data-nav="early-access"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>抢先看</a>
+      <a href="#resources" data-nav="resources"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>AI 军火库<span class="cnt" id="pc-nav-count">51</span></a>
       <!-- MEMBER_LOGIN_SIDE_START -->
       <a class="ml-side" data-member-login href="members/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.5" r="1.3"/></svg>会员登录</a>
       <!-- MEMBER_LOGIN_SIDE_END -->
@@ -454,6 +455,7 @@ body.mm-lock{overflow:hidden}
           <h1>令狐</h1>
           <p>在新加坡折腾 AI 与自动化的硬核中年</p>
           <a class="cta" href="#tutorials" data-nav="catalog">浏览教程 <span aria-hidden="true">›</span></a>
+          <a class="pc-hero-link" href="#resources" data-nav="resources">探索 AI 军火库 <span aria-hidden="true">›</span></a>
           <div class="stats"><div><b>20+</b>年一线工程</div><div><b id="stat-videos">20</b>部实战教程</div><div><b>4</b>个平台同步</div></div>
         </div>
       </section>
@@ -496,6 +498,66 @@ body.mm-lock{overflow:hidden}
       </section>
       <!-- EARLY_ACCESS_END -->
 
+      <!-- PUBLIC_CATALOG_START -->
+      <section class="sec" id="resources" aria-labelledby="res-h">
+        <div class="pc-panel">
+          <div class="pc-head">
+            <div>
+              <div class="pc-count" id="pc-count">AI 实战军火库 · 已收录 51 套交付包 · 持续更新</div>
+              <h2 id="res-h">打开 AI 实战军火库，<br><span>挑一件趁手的神器</span></h2>
+              <p>每套都是可以直接装进 AI 的实战工具。先点开看看它能帮你做什么，再决定把哪一件收入囊中。</p>
+            </div>
+            <div class="pc-radar" aria-hidden="true">
+              <div class="pc-radar-inner"><b id="pc-total">51</b><span>SKILL MATRIX</span></div>
+              <span class="pc-radar-node"><svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/></svg></span>
+              <span class="pc-radar-node"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 16l5-5 4 3 6-8"/></svg></span>
+              <span class="pc-radar-node"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg></span>
+              <span class="pc-radar-node"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg></span>
+            </div>
+          </div>
+          <div class="pc-overview">
+            <div class="pc-spectrum" id="pc-spectrum" role="group" aria-label="分类分布，点击筛选"></div>
+            <span id="pc-stats">7 大分类 · 4 套免费体验</span>
+          </div>
+          <div class="pc-controls" id="pc-controls">
+            <div class="pc-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <input id="pc-search" type="search" aria-label="搜索资料包" placeholder="搜索：Codex、知识库、视频…" autocomplete="off" />
+              <button type="button" class="pc-clear" id="pc-clear" aria-label="清除搜索" hidden>×</button>
+            </div>
+            <select class="pc-sort" id="pc-sort" aria-label="资料包排序">
+              <option value="explore">探索推荐 · 分类穿插</option>
+              <option value="newest">最新上架</option>
+              <option value="featured">精选优先</option>
+            </select>
+            <button type="button" class="pc-random" id="pc-random" aria-haspopup="dialog" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/></svg>
+              随机抽一套神器
+            </button>
+          </div>
+          <div class="pc-filters" id="pc-filters" role="group" aria-label="资料包分类"></div>
+          <div class="pc-status-row">
+            <div class="pc-status-left"><span id="pc-status" role="status" aria-live="polite">正在加载资料目录…</span><button type="button" id="pc-reset" hidden>清除筛选</button></div>
+            <span class="pc-status-hint">SKILL MATRIX // 点击卡片查看详情</span>
+          </div>
+          <div class="pc-grid" id="pc-grid" aria-busy="true">
+            <div class="pc-skeleton"></div><div class="pc-skeleton"></div><div class="pc-skeleton"></div>
+          </div>
+          <div class="pc-more-row"><button type="button" class="pc-more" id="pc-more" aria-controls="pc-grid" aria-expanded="false" hidden>展开查看全部 51 套 ↓</button></div>
+          <div class="pc-bottom">
+            <p><b>一次加入，全部解锁。</b> 月付、年付和终身会员均可领取全部会员资料包。</p>
+            <div class="pc-bottom-actions">
+              <a class="pc-member-link" href="members/">已是会员？去会员区直接领 →</a>
+              <a class="pc-secondary" href="#membership">查看会员方案 ↓</a>
+            </div>
+          </div>
+          <noscript><p>请启用 JavaScript 浏览完整资料目录，或<a href="members/">进入会员区</a>。</p></noscript>
+        </div>
+        <!-- Only the previously public free trial links are retained here. -->
+        <script type="application/json" id="pc-free-data">[{"slug":"pack-c8215f6f9bab","folder":"https://drive.google.com/drive/folders/1m5aWfFCmtwFaJvevLxznsE-pId4o981R","zip":"https://drive.google.com/file/d/1UjJ7lkQSIF5Gr6tV5YE-32xzv_JBLFn2/view?usp=drivesdk"},{"slug":"pack-c02249f27735","folder":"https://drive.google.com/drive/folders/1-3rLOEFejC5xltB9jpRkcu6RWs-zLMSq","zip":null},{"slug":"pack-25971f40dfc2","folder":"https://drive.google.com/drive/folders/1Hj5qqze5N5jefACPu2l1eEN6w1CGGBPr","zip":null},{"slug":"pack-8ebb27d961f0","folder":"https://drive.google.com/drive/folders/1TfZBBi3kcuvKMMcufOzKVSwnFGG1mOzV","zip":null}]</script>
+      </section>
+      <!-- PUBLIC_CATALOG_END -->
+
       <div class="tabs" id="tabs" role="toolbar" aria-label="主题筛选"></div>
 
       <section class="sec" id="tutorials" aria-labelledby="tut-title">
@@ -519,16 +581,14 @@ body.mm-lock{overflow:hidden}
         </section>
       </div>
 
-      <section class="sec" id="resources" aria-labelledby="res-h">
-        <div class="sec-h"><h2 id="res-h">资料下载</h2><span class="meta res-badge" id="res-badge">43 套交付资料包 · 4 套免费体验 · 39 套会员解锁</span></div>
-        <div class="rpills" id="res-pills" role="group" aria-label="资料分类"></div>
+      <section class="sec" id="membership-plans" aria-label="会员方案">
         <!-- MEMBERSHIP_BANNER_START -->
         <div class="mb" id="membership" aria-labelledby="mb-title">
           <div class="mb-head">
             <div>
               <div class="mb-kicker">LINGHU · MEMBERSHIP</div>
               <h3 id="mb-title"><span>令狐复利社</span> · 会员资料库</h3>
-              <p class="mb-sub">4 套旗舰资料包<b>免费体验</b>，加入「令狐复利社」即可解锁全部 <b>43 套</b> AI Skill、工作流、实战手册与提示词交付包，并持续领取后续上新。</p>
+              <p class="mb-sub">4 套旗舰资料包<b>免费体验</b>，加入「令狐复利社」即可解锁全部 <b><span data-pc-total>51</span> 套</b> AI Skill、工作流、实战手册与提示词交付包，并持续领取后续上新。</p>
             </div>
             <button type="button" class="mb-cta" data-membership-open>加入令狐复利社 <span aria-hidden="true">›</span></button>
           </div>
@@ -537,7 +597,7 @@ body.mm-lock{overflow:hidden}
             <div class="tier">
               <div class="tier-name">月付通行证</div>
               <div class="tier-price"><b>$6.99</b><span>/ 月</span></div>
-              <ul><li>全部 43+ 套资料包即刻下载</li><li>随时取消，无绑定</li><li>付款后邮箱收到会员专属资料库</li></ul>
+              <ul><li>全部 <span data-pc-total>51</span>+ 套资料包即刻下载</li><li>随时取消，无绑定</li><li>付款后邮箱收到会员专属资料库</li></ul>
               <a class="tier-btn" data-buy="membership" href="#membership" role="button">选择月付</a>
             </div>
             <div class="tier rec">
@@ -545,14 +605,14 @@ body.mm-lock{overflow:hidden}
               <div class="tier-name">年付会员</div>
               <div class="tier-price"><b>$49</b><span>/ 年</span></div>
               <div class="tier-eq">折合 $4.08 / 月</div>
-              <ul><li>全部 43+ 套资料包即刻下载</li><li>全年持续上新免费领</li><li>比月付一年省 $34.88</li></ul>
+              <ul><li>全部 <span data-pc-total>51</span>+ 套资料包即刻下载</li><li>全年持续上新免费领</li><li>比月付一年省 $34.88</li></ul>
               <a class="tier-btn" data-buy="membership" href="#membership" role="button">选择年付 · 最划算</a>
             </div>
             <div class="tier life">
               <span class="tier-tag">限前 100 名</span>
               <div class="tier-name">创始终身会员</div>
               <div class="tier-price"><b>$69</b><span>一次性买断</span></div>
-              <ul><li>永久解锁现有 43 套资料包</li><li>未来全部新增交付包免费拿</li><li>零后续月费</li></ul>
+              <ul><li>永久解锁现有 <span data-pc-total>51</span> 套资料包</li><li>未来全部新增交付包免费拿</li><li>零后续月费</li></ul>
               <a class="tier-btn" data-buy="lifetime" href="#membership" role="button">成为创始终身会员</a>
             </div>
           </div>
@@ -565,14 +625,6 @@ body.mm-lock{overflow:hidden}
           <p class="mb-foot"><span>🔒 带「会员解锁」标记的资料包需加入会员后领取</span><button type="button" data-free-filter>先免费体验 4 套 ›</button></p>
         </div>
         <!-- MEMBERSHIP_BANNER_END -->
-        <div class="res-grid" id="res-grid">
-          <article class="rc feat free"><div class="rc-top"><span class="rc-cat">AI 智能体与工具</span><span class="rc-free">免费体验</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-17</span></div><h3>Codex 本地智能体完全体 · 七步</h3><p>Codex 本地智能体七步上手：交互发射台、实战手册、一键起手包、一页作战卡与完整讲义。</p><div class="rc-foot"><span class="rc-fmt">文件夹 + ZIP · 8.2 MB</span><div class="rc-acts"><a class="rb pri" href="https://drive.google.com/drive/folders/1m5aWfFCmtwFaJvevLxznsE-pId4o981R" target="_blank" rel="noopener noreferrer">在线浏览</a><a class="rb" href="https://drive.google.com/file/d/1UjJ7lkQSIF5Gr6tV5YE-32xzv_JBLFn2/view?usp=drivesdk" target="_blank" rel="noopener noreferrer">下载 ZIP</a></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">视觉与视频流</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-17</span></div><h3>全流程自审视频系统</h3><p>全流程自审视频系统：交互发射台、实战手册、一键起手包、单文件通用版与完整讲义。</p><div class="rc-foot"><span class="rc-fmt">文件夹 + ZIP · 11.7 MB</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="全流程自审视频系统" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">视觉与视频流</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-13</span></div><h3>Nano Banana 3 · 活体图片与视觉精控</h3><p>Nano Banana 3 活体图片与视觉精控：视觉交互发射台、实战手册、AI Skill 与三大场景指令库。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="Nano Banana 3 · 活体图片与视觉精控" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">AI 智能体与工具</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-12</span></div><h3>Google AI Studio · 新模型总控与造物工作流</h3><p>Google AI Studio 新模型总控与造物工作流：活体指令发射台、AI Skill、一页纸新模型路由表与实战讲义。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="Google AI Studio · 新模型总控与造物工作流" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat free"><div class="rc-top"><span class="rc-cat">人类作弊器</span><span class="rc-free">免费体验</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-13</span></div><h3>人类作弊器 · 知识蒸馏 3.0 AI 技能锻造工具包</h3><p>知识蒸馏 3.0：交互式蒸馏发射台、知识蒸馏大师 AI Skill、一页纸作战卡与穷查理宝典成品示范。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><a class="rb pri" href="https://drive.google.com/drive/folders/1-3rLOEFejC5xltB9jpRkcu6RWs-zLMSq" target="_blank" rel="noopener noreferrer">打开资料包</a></div></div></article><article class="rc feat free"><div class="rc-top"><span class="rc-cat">一人公司与商业</span><span class="rc-free">免费体验</span><span class="rc-pick">★ 精选</span><span class="rc-new">最新</span><span class="rc-date">2026-12-13</span></div><h3>科斯定律与一人公司 · AI Skill</h3><p>科斯定律与一人公司：交互发射台、实战手册、科斯一人公司 AI Skill 与随身作战卡。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><a class="rb pri" href="https://drive.google.com/drive/folders/1Hj5qqze5N5jefACPu2l1eEN6w1CGGBPr" target="_blank" rel="noopener noreferrer">打开资料包</a></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">知识管理与认知</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-11-28</span></div><h3>前沿突破三问排雷镜 · AI Skill</h3><p>前沿突破三问排雷镜 AI Skill：通用极速加载版、一页纸随身排雷卡与口播稿。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="前沿突破三问排雷镜 · AI Skill" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat free"><div class="rc-top"><span class="rc-cat">一本书一把神器</span><span class="rc-free">免费体验</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-11-27</span></div><h3>一本书一把神器 · 孙子兵法：高维正和战略参谋</h3><p>孙子兵法高维正和战略参谋：活体作战座舱、实战手册、AI Skill 与随身作战卡。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><a class="rb pri" href="https://drive.google.com/drive/folders/1TfZBBi3kcuvKMMcufOzKVSwnFGG1mOzV" target="_blank" rel="noopener noreferrer">打开资料包</a></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">一本书一把神器</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-11-19</span></div><h3>一本书一把神器 19 · 主权个人：超级个体与一人公司</h3><p>《主权个人》：活体作战座舱、实战手册、主权个人 AI Skill 与一页纸作战卡。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="一本书一把神器 19 · 主权个人：超级个体与一人公司" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">一本书一把神器</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-11-15</span></div><h3>一本书一把神器 · 如何度过每天的 24 小时</h3><p>《如何度过每天的24小时》16 小时主权外骨骼：实战手册、AI Skill、通用提示词与作战卡。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="一本书一把神器 · 如何度过每天的 24 小时" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">一本书一把神器</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-11-14</span></div><h3>一本书一把神器 20 · 道德经</h3><p>《道德经》复杂系统控制论与反内耗：实战手册、超导控制论 AI Skill 与随身作战卡。</p><div class="rc-foot"><span class="rc-fmt">文件夹</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="一本书一把神器 20 · 道德经" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article><article class="rc feat locked"><div class="rc-top"><span class="rc-cat">知识管理与认知</span><span class="rc-lock">🔒 会员解锁</span><span class="rc-pick">★ 精选</span><span class="rc-date">2026-10-22</span></div><h3>6 本顶级效率神书熔炼 · AI 执行力系统</h3><p>6 本顶级效率神书熔炼成的 AI 执行力系统：实战手册、通用 Prompt、每日执行作战卡与 Skill 配置。</p><div class="rc-foot"><span class="rc-fmt">文件夹 + ZIP · 1.3 MB</span><div class="rc-acts"><button type="button" class="rb unlock" data-unlock="6 本顶级效率神书熔炼 · AI 执行力系统" aria-haspopup="dialog">🔓 加入会员解锁</button></div></div></article>
-        </div>
-        <div class="toggle-row" id="res-toggle-row" hidden><button type="button" class="ghost" id="res-toggle">展开全部 43 套资料包 ▾</button></div>
-        <p class="note" id="res-note">标有 <b style="color:#4ADE80">免费体验</b> 的 4 套旗舰资料包可直接在 Google Drive 在线浏览或下载 ZIP；标有 <b style="color:#F5C451">🔒 会员解锁</b> 的资料包加入「令狐复利社」后即可在会员专属资料库中领取全部 43 套。想要某个工具或 Skill 的更新，也可以在对应 <a class="act-link" href="https://www.youtube.com/@令狐投资" target="_blank" rel="noopener noreferrer" style="color:var(--cyan)">YouTube 视频</a> 评论区留言。</p>
-        <!-- RES_DATA_START -->
-        <script type="application/json" id="res-data">[{"t":"Codex 本地智能体完全体 · 七步","c":"AI 智能体与工具","d":"Codex 本地智能体七步上手：交互发射台、实战手册、一键起手包、一页作战卡与完整讲义。","f":1,"date":"2026-12-17","fmt":"文件夹 + ZIP · 8.2 MB","free":true,"folder":"https://drive.google.com/drive/folders/1m5aWfFCmtwFaJvevLxznsE-pId4o981R","zip":"https://drive.google.com/file/d/1UjJ7lkQSIF5Gr6tV5YE-32xzv_JBLFn2/view?usp=drivesdk"},{"t":"全流程自审视频系统","c":"视觉与视频流","d":"全流程自审视频系统：交互发射台、实战手册、一键起手包、单文件通用版与完整讲义。","f":2,"date":"2026-12-17","fmt":"文件夹 + ZIP · 11.7 MB","free":false},{"t":"Nano Banana 3 · 活体图片与视觉精控","c":"视觉与视频流","d":"Nano Banana 3 活体图片与视觉精控：视觉交互发射台、实战手册、AI Skill 与三大场景指令库。","f":3,"date":"2026-12-13","fmt":"文件夹","free":false},{"t":"Google AI Studio · 新模型总控与造物工作流","c":"AI 智能体与工具","d":"Google AI Studio 新模型总控与造物工作流：活体指令发射台、AI Skill、一页纸新模型路由表与实战讲义。","f":4,"date":"2026-12-12","fmt":"文件夹","free":false},{"t":"人类作弊器 · 知识蒸馏 3.0 AI 技能锻造工具包","c":"人类作弊器","d":"知识蒸馏 3.0：交互式蒸馏发射台、知识蒸馏大师 AI Skill、一页纸作战卡与穷查理宝典成品示范。","f":5,"date":"2026-12-13","fmt":"文件夹","free":true,"folder":"https://drive.google.com/drive/folders/1-3rLOEFejC5xltB9jpRkcu6RWs-zLMSq","zip":null},{"t":"科斯定律与一人公司 · AI Skill","c":"一人公司与商业","d":"科斯定律与一人公司：交互发射台、实战手册、科斯一人公司 AI Skill 与随身作战卡。","f":6,"date":"2026-12-13","fmt":"文件夹","free":true,"folder":"https://drive.google.com/drive/folders/1Hj5qqze5N5jefACPu2l1eEN6w1CGGBPr","zip":null},{"t":"前沿突破三问排雷镜 · AI Skill","c":"知识管理与认知","d":"前沿突破三问排雷镜 AI Skill：通用极速加载版、一页纸随身排雷卡与口播稿。","f":7,"date":"2026-11-28","fmt":"文件夹","free":false},{"t":"一本书一把神器 · 孙子兵法：高维正和战略参谋","c":"一本书一把神器","d":"孙子兵法高维正和战略参谋：活体作战座舱、实战手册、AI Skill 与随身作战卡。","f":8,"date":"2026-11-27","fmt":"文件夹","free":true,"folder":"https://drive.google.com/drive/folders/1TfZBBi3kcuvKMMcufOzKVSwnFGG1mOzV","zip":null},{"t":"一本书一把神器 19 · 主权个人：超级个体与一人公司","c":"一本书一把神器","d":"《主权个人》：活体作战座舱、实战手册、主权个人 AI Skill 与一页纸作战卡。","f":9,"date":"2026-11-19","fmt":"文件夹","free":false},{"t":"一本书一把神器 · 如何度过每天的 24 小时","c":"一本书一把神器","d":"《如何度过每天的24小时》16 小时主权外骨骼：实战手册、AI Skill、通用提示词与作战卡。","f":10,"date":"2026-11-15","fmt":"文件夹","free":false},{"t":"一本书一把神器 20 · 道德经","c":"一本书一把神器","d":"《道德经》复杂系统控制论与反内耗：实战手册、超导控制论 AI Skill 与随身作战卡。","f":11,"date":"2026-11-14","fmt":"文件夹","free":false},{"t":"6 本顶级效率神书熔炼 · AI 执行力系统","c":"知识管理与认知","d":"6 本顶级效率神书熔炼成的 AI 执行力系统：实战手册、通用 Prompt、每日执行作战卡与 Skill 配置。","f":12,"date":"2026-10-22","fmt":"文件夹 + ZIP · 1.3 MB","free":false},{"t":"摆脱平庸引力 · 全套作战资产包","c":"知识管理与认知","d":"摆脱平庸引力：逐字口播稿、高点击包装与缩略图方案、一页纸战术作战卡。","f":0,"date":"2026-11-16","fmt":"文件夹","free":false},{"t":"人类作弊器 · 外置前额叶防御系统","c":"人类作弊器","d":"外置前额叶防御系统：爆款视频全案、纯净口播稿、一页纸作战卡与配音音频。","f":0,"date":"2026-11-09","fmt":"文件夹","free":false},{"t":"一本书一把神器 11 · 奇点更近","c":"一本书一把神器","d":"《奇点更近》与一人军团架构：实战手册、AI Skill、通用提示词与作战卡。","f":0,"date":"2026-11-04","fmt":"文件夹","free":false},{"t":"花钱的艺术 · 工业文明套利","c":"一人公司与商业","d":"花钱的艺术与工业文明套利：实战战术手册、AI Skill 与一页纸花钱决策作战卡。","f":0,"date":"2026-11-02","fmt":"文件夹","free":false},{"t":"一本书一把神器 10 · 上游思维","c":"一本书一把神器","d":"《上游思维》系统断根与 AI 自动化：实战手册、上游思维 OS、通用提示词与自测卡。","f":0,"date":"2026-11-02","fmt":"文件夹","free":false},{"t":"一本书一把神器 08 · 黑天鹅与反脆弱","c":"一本书一把神器","d":"《黑天鹅与反脆弱》七大非对称神兵：实战手册、反脆弱战略 OS 与一页纸体检卡。","f":0,"date":"2026-11-01","fmt":"文件夹","free":false},{"t":"人类作弊器 · 运气篇 As If 幸运作弊器","c":"人类作弊器","d":"运气篇 As If 幸运作弊器：活体手册、SKILL 与 AI 幸运参谋通用提示词。","f":0,"date":"2026-10-29","fmt":"文件夹 + ZIP · 7.7 MB","free":false},{"t":"一本书一把神器 04 · 巨人的工具：顶级赢家外骨骼","c":"一本书一把神器","d":"《巨人的工具》顶级赢家外骨骼：战术手册、活体作战座舱、总控 SKILL 与五项神兵。","f":0,"date":"2026-10-27","fmt":"文件夹 + ZIP · 15.8 MB","free":false},{"t":"一本书一把神器 01 · 纳瓦尔宝典","c":"一本书一把神器","d":"《纳瓦尔宝典》六大商业神兵：实战手册、纳瓦尔战略 OS、通用提示词与作战卡。","f":0,"date":"2026-10-24","fmt":"文件夹","free":false},{"t":"一本书一把神器 03 · 比赛从心开始：零干扰心智外骨骼","c":"一本书一把神器","d":"《比赛从心开始》零干扰心智外骨骼：实战手册、inner-game OS、通用提示词与作战卡。","f":0,"date":"2026-10-24","fmt":"文件夹 + ZIP · 6.9 MB","free":false},{"t":"一本书一把神器 02 · 雷达里奥《原则》","c":"一本书一把神器","d":"雷达里奥《原则》自我进化机器：活体手册、总控 SKILL 与六项神兵 SKILL。","f":0,"date":"2026-10-24","fmt":"文件夹","free":false},{"t":"人类作弊器 · 海马体夜班编译协议","c":"人类作弊器","d":"海马体夜班编译协议：8 页活体加载板、高精实战手册与睡眠记忆操作卡。","f":0,"date":"2026-10-19","fmt":"文件夹 + ZIP · 2.8 MB","free":false},{"t":"人类作弊器 · 睡后收入篇：一人公司复利资产","c":"人类作弊器","d":"睡后收入篇：一人公司真复利资产活体手册、复利资产锻造 SKILL 与防割防坑指南。","f":0,"date":"2026-10-19","fmt":"文件夹 + ZIP · 24.3 MB","free":false},{"t":"AI 智能体保姆教程 · 第三至五期全套大合集","c":"AI 智能体与工具","d":"第三、四、五期全套合集：活体 Skill、24 小时信息输入系统与一人内容工厂，附总览指南。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 40.3 MB","free":false},{"t":"AI 智能体保姆教程 · 第五期：一人内容工厂","c":"AI 智能体与工具","d":"第五期「我只负责 0」一人内容工厂：实操作战手册、写作风格、选题与审稿三套 SKILL。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 8.4 MB","free":false},{"t":"AI 智能体保姆教程 · 第三期：外部插件熔炼为活体 Skill","c":"AI 智能体与工具","d":"第三期把外部插件熔炼为活体 Skill：实操作战手册、通用提示词与一页纸实操卡。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 8.6 MB","free":false},{"t":"人类作弊器 · 知识蒸馏篇：大师外骨骼","c":"人类作弊器","d":"知识蒸馏篇大师外骨骼：活体手册、四步飞轮作战卡、通用提示词与穷查理宝典示范 SKILL。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 4.4 MB","free":false},{"t":"人类作弊器 · 显化作弊器","c":"人类作弊器","d":"显化作弊器：认知外骨骼自装载活体手册、SKILL、一页纸作战卡与通用加载提示词。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 14.5 MB","free":false},{"t":"人类作弊器 · 财富觉醒篇","c":"人类作弊器","d":"财富觉醒篇：认知外骨骼活体手册、搞钱五大暗码作战卡与 AI 资产配置参谋提示词。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 2.4 MB","free":false},{"t":"人类作弊器 · 身体篇 01","c":"人类作弊器","d":"身体篇 01 高能生命出厂协议：活体手册、24 小时出厂时序作战卡与高能量生命管家 Skill。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 2.0 MB","free":false},{"t":"孙子兵法 · AI 高维战略参谋系统","c":"一本书一把神器","d":"孙子兵法 AI 高维战略参谋系统：活体手册、SKILL、通用提示词与随身作战卡。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 8.4 MB","free":false},{"t":"知识狩猎系统","c":"知识管理与认知","d":"知识狩猎系统：认知外骨骼活体手册、SKILL 与使用指南。","f":0,"date":"2026-10-17","fmt":"文件夹 + ZIP · 10.1 MB","free":false},{"t":"人类作弊器 · 了凡四训篇","c":"人类作弊器","d":"了凡四训篇：认知外骨骼活体手册、SKILL、发愿与主线任务协议模板与 AI 功过格参谋提示词。","f":0,"date":"2026-10-14","fmt":"文件夹 + ZIP · 12.0 MB","free":false},{"t":"24 小时全自动信息输入系统（保姆教程第四期）","c":"AI 智能体与工具","d":"保姆教程第四期：24 小时全自动信息输入系统与私房情报局，含作战手册、SKILL 与信息早餐样板。","f":0,"date":"2026-10-13","fmt":"文件夹 + ZIP · 31.8 MB","free":false},{"t":"AI 智能体保姆教程 · 第二期：数字分身驯化","c":"AI 智能体与工具","d":"第二期数字分身驯化实战：活体手册、SKILL、通用提示词与纯净口播稿。","f":0,"date":"2026-10-12","fmt":"文件夹 + ZIP · 7.6 MB","free":false},{"t":"富人都是突然富起来的 · 指数相变与财富跃迁","c":"一人公司与商业","d":"指数相变与乘法财富跃迁：认知外骨骼活体手册、SKILL、AI 高维商业参谋提示词与自测卡。","f":0,"date":"2026-10-12","fmt":"文件夹 + ZIP · 7.4 MB","free":false},{"t":"AI 智能体保姆教程 · 第一期：四大流派选型","c":"AI 智能体与工具","d":"第一期四大流派选型与后厨架构：活体手册与 SKILL。","f":0,"date":"2026-10-12","fmt":"文件夹 + ZIP · 21.5 MB","free":false},{"t":"端粒作弊器 · 逆龄生长","c":"人类作弊器","d":"端粒作弊器逆龄生长：活体手册、SKILL、通用提示词与一页纸防磨损实操卡。","f":0,"date":"2026-10-06","fmt":"文件夹 + ZIP · 7.0 MB","free":false},{"t":"令狐 AI 日记系统 2.0","c":"知识管理与认知","d":"AI 日记系统 2.0：认知进化活体手册（PDF/HTML）、SKILL、通用提示词与每日日记归档模板。","f":0,"date":"2026-10-02","fmt":"文件夹","free":false},{"t":"聚合理论工具包 · Ben Thompson","c":"一人公司与商业","d":"Ben Thompson 聚合理论：认知外骨骼活体手册（HTML/PDF）与 AI Agent 装载套件。","f":0,"date":"2026-09-26","fmt":"文件夹","free":false},{"t":"令狐投资 · 英伟达 AI 产业中央银行研究报告","c":"投资研究","d":"英伟达 AI 产业中央银行核心分析报告，附 10-Q、8-K 等监管原文与官方公告存档。","f":0,"date":"2026-09-01","fmt":"文件夹","free":false}]</script>
-        <!-- RES_DATA_END -->
       </section>
 
       <!-- LEAD_CAPTURE_STRIP_START -->
@@ -903,73 +955,20 @@ document.documentElement.classList.add("rendered");
 })();
 </script>
 
-<script>
-/* resources library: category pills, free/locked split, expand, and top search integration
-   Locked packs carry NO download URL in this page; their button opens the 令狐复利社 modal. */
-(function(){
-"use strict";
-var el=document.getElementById("res-data");if(!el)return;
-var R=[];try{R=JSON.parse(el.textContent)||[]}catch(e){return}
-var grid=document.getElementById("res-grid"),pills=document.getElementById("res-pills"),row=document.getElementById("res-toggle-row"),btn=document.getElementById("res-toggle"),badge=document.getElementById("res-badge"),qi=document.getElementById("q");
-if(!grid||!R.length)return;
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-var CATS=[];R.forEach(function(r){if(CATS.indexOf(r.c)<0)CATS.push(r.c)});
-var FEAT=R.filter(function(r){return r.f}).length;
-var FREE=R.filter(function(r){return r.free}).length;
-var rs={cat:"feat",all:false,q:""};
-function card(r){
-  var free=!!r.free;
-  var b='<span class="rc-cat">'+esc(r.c)+'</span>'+(free?'<span class="rc-free">免费体验</span>':'<span class="rc-lock">🔒 会员解锁</span>')+(r.f?'<span class="rc-pick">★ 精选</span>':"")+(r.date>="2026-12-01"?'<span class="rc-new">最新</span>':"");
-  var a;
-  if(!free){
-    a='<button type="button" class="rb unlock" data-unlock="'+esc(r.t)+'" aria-haspopup="dialog">🔓 加入会员解锁</button>';
-  }else{
-    a=r.folder&&r.zip?'<a class="rb pri" href="'+esc(r.folder)+'" target="_blank" rel="noopener noreferrer">在线浏览</a><a class="rb" href="'+esc(r.zip)+'" target="_blank" rel="noopener noreferrer">下载 ZIP</a>'
-      :r.folder?'<a class="rb pri" href="'+esc(r.folder)+'" target="_blank" rel="noopener noreferrer">打开资料包</a>'
-      :'<a class="rb pri" href="'+esc(r.zip)+'" target="_blank" rel="noopener noreferrer">下载 ZIP</a>';
-  }
-  return '<article class="rc'+(r.f?" feat":"")+(free?" free":" locked")+'"><div class="rc-top">'+b+'<span class="rc-date">'+esc(r.date)+'</span></div><h3>'+esc(r.t)+'</h3><p>'+esc(r.d)+'</p><div class="rc-foot"><span class="rc-fmt">'+esc(r.fmt||"")+'</span><div class="rc-acts">'+a+'</div></div></article>';
-}
-function hit(r,q){var hay=(r.t+" "+r.d+" "+r.c).toLowerCase();return q.toLowerCase().split(/\s+/).filter(Boolean).every(function(p){return hay.indexOf(p)>=0})}
-function pill(k,label,n){return '<button type="button" data-rcat="'+esc(k)+'"'+(k==="free"?' class="free-pill"':"")+' aria-pressed="'+(rs.cat===k&&!rs.q)+'">' +esc(label)+'<span class="n">'+n+'</span></button>'}
-var SUMMARY=R.length+" 套交付资料包 · "+FREE+" 套免费体验 · "+(R.length-FREE)+" 套会员解锁";
-function renderRes(){
-  pills.innerHTML=pill("all","全部",R.length)+pill("feat","精选推荐",FEAT)+pill("free","免费体验",FREE)+CATS.map(function(c){return pill(c,c,R.filter(function(r){return r.c===c}).length)}).join("");
-  Array.prototype.forEach.call(pills.children,function(b){b.classList.toggle("on",b.dataset.rcat===rs.cat&&!rs.q)});
-  var list,toggle=false;
-  if(rs.q){list=R.filter(function(r){return hit(r,rs.q)});badge.textContent="搜索 “"+rs.q+"” · 匹配 "+list.length+" 套资料包";}
-  else if(rs.cat==="feat"){list=R.filter(function(r){return r.f});badge.textContent=SUMMARY;toggle=R.length>list.length;}
-  else if(rs.cat==="free"){list=R.filter(function(r){return r.free});badge.textContent=FREE+" 套免费体验资料包 · 无需会员，直接下载";}
-  else{var base=rs.cat==="all"?R:R.filter(function(r){return r.c===rs.cat});list=rs.all?base:base.slice(0,12);toggle=base.length>12;badge.textContent=SUMMARY;
-    if(toggle){btn.textContent=rs.all?"收起 ▴":"展开全部 "+base.length+" 套资料包 ▾";btn.dataset.mode="more";}}
-  if(rs.cat==="feat"&&!rs.q){btn.textContent="展开全部 "+R.length+" 套资料包 ▾";btn.dataset.mode="all";}
-  grid.innerHTML=list.length?list.map(card).join(""):'<div class="res-empty">资料库里没有匹配 “'+esc(rs.q)+'” 的资料包。</div>';
-  row.hidden=!toggle;
-}
-function showFree(){rs.cat="free";rs.all=false;if(rs.q){rs.q="";if(qi)qi.value=""}renderRes();var s=document.getElementById("resources");if(s)s.scrollIntoView({behavior:"smooth",block:"start"})}
-document.addEventListener("click",function(e){if(e.target.closest("[data-free-filter]"))showFree()});
-pills.addEventListener("click",function(e){var b=e.target.closest("[data-rcat]");if(!b)return;rs.cat=b.dataset.rcat;rs.all=false;if(rs.q){rs.q="";if(qi)qi.value="";qi&&qi.dispatchEvent(new Event("input"))}renderRes()});
-btn.addEventListener("click",function(){if(btn.dataset.mode==="all"){rs.cat="all";rs.all=true}else rs.all=!rs.all;renderRes()});
-if(qi){var sync=function(){var v=qi.value.trim();if(v!==rs.q){rs.q=v;renderRes()}};qi.addEventListener("input",function(){setTimeout(sync,100)});qi.addEventListener("keydown",function(){setTimeout(sync,0)});}
-document.addEventListener("click",function(e){if(e.target.closest("[data-reset],[data-topic],[data-nav],[data-goto]"))setTimeout(function(){var v=qi?qi.value.trim():"";if(v!==rs.q){rs.q=v;renderRes()}},120)});
-renderRes();
-})();
-</script>
-
   <!-- MEMBERSHIP_MODAL_START -->
   <div class="mm-back" id="mm-back" hidden>
     <div class="mm" role="dialog" aria-modal="true" aria-labelledby="mm-title" tabindex="-1">
       <button type="button" class="mm-x" data-mm-close aria-label="关闭">×</button>
       <div class="mb-kicker">LINGHU · MEMBERSHIP</div>
       <h3 id="mm-title">加入<span>「令狐复利社」</span></h3>
-      <p class="mm-sub">一次加入，解锁全部 43 套交付资料包，后续上新持续免费领。</p>
+      <p class="mm-sub">一次加入，解锁全部 <span data-pc-total>51</span> 套交付资料包，后续上新持续免费领。</p>
       <div class="mm-ctx" id="mm-ctx"></div>
 
       <div class="tiers">
         <div class="tier">
           <div class="tier-name">月付通行证</div>
           <div class="tier-price"><b>$6.99</b><span>/ 月</span></div>
-          <ul><li>全部 43+ 套资料包即刻下载</li><li>随时取消，无绑定</li><li>付款后邮箱收到会员专属资料库</li></ul>
+          <ul><li>全部 <span data-pc-total>51</span>+ 套资料包即刻下载</li><li>随时取消，无绑定</li><li>付款后邮箱收到会员专属资料库</li></ul>
           <a class="tier-btn" data-buy="membership" href="#membership" role="button">选择月付</a>
         </div>
         <div class="tier rec">
@@ -977,14 +976,14 @@ renderRes();
           <div class="tier-name">年付会员</div>
           <div class="tier-price"><b>$49</b><span>/ 年</span></div>
           <div class="tier-eq">折合 $4.08 / 月</div>
-          <ul><li>全部 43+ 套资料包即刻下载</li><li>全年持续上新免费领</li><li>比月付一年省 $34.88</li></ul>
+          <ul><li>全部 <span data-pc-total>51</span>+ 套资料包即刻下载</li><li>全年持续上新免费领</li><li>比月付一年省 $34.88</li></ul>
           <a class="tier-btn" data-buy="membership" href="#membership" role="button">选择年付 · 最划算</a>
         </div>
         <div class="tier life">
           <span class="tier-tag">限前 100 名</span>
           <div class="tier-name">创始终身会员</div>
           <div class="tier-price"><b>$69</b><span>一次性买断</span></div>
-          <ul><li>永久解锁现有 43 套资料包</li><li>未来全部新增交付包免费拿</li><li>零后续月费</li></ul>
+          <ul><li>永久解锁现有 <span data-pc-total>51</span> 套资料包</li><li>未来全部新增交付包免费拿</li><li>零后续月费</li></ul>
           <a class="tier-btn" data-buy="lifetime" href="#membership" role="button">成为创始终身会员</a>
         </div>
       </div>
@@ -1032,8 +1031,9 @@ syncBuy();
 })();
 function openModal(pack,trigger){
   last=trigger||document.activeElement;
-  if(pack){ctx.className="mm-ctx gold";ctx.innerHTML='<span aria-hidden="true">🔒</span><span>加入「令狐复利社」即可立即下载<b>《'+esc(pack)+'》</b>及全部 43 套资料包。</span>';}
-  else{ctx.className="mm-ctx";ctx.innerHTML='<span aria-hidden="true">🎁</span><span>选择适合你的档位：<b>4 套旗舰资料包永久免费体验</b>，其余 39 套加入会员后全部解锁。</span>';}
+  var counts=window.LinghuCatalogCount||{total:51,free:4};
+  if(pack){ctx.className="mm-ctx gold";ctx.innerHTML='<span aria-hidden="true">🔒</span><span>加入「令狐复利社」即可立即下载<b>《'+esc(pack)+'》</b>及全部 '+Number(counts.total)+' 套资料包。</span>';}
+  else{ctx.className="mm-ctx";ctx.innerHTML='<span aria-hidden="true">🎁</span><span>选择适合你的档位：<b>'+Number(counts.free)+' 套旗舰资料包永久免费体验</b>，其余 '+Number(counts.total-counts.free)+' 套加入会员后全部解锁。</span>';}
   back.hidden=false;document.body.classList.add("mm-lock");
   requestAnimationFrame(function(){back.classList.add("open")});
   box.focus();
@@ -1069,6 +1069,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!back.hidde
 </script>
 <script src="assets/member-config.js?v=4"></script>
 <script src="assets/early-access.js?v=1"></script>
+<script src="assets/pack-catalog.js?v=1"></script>
 <!-- GA_TRACKING_START -->
 <script>
 /* GA4 custom events: CTA click tracking via one delegated listener (passive, never blocks navigation) */
