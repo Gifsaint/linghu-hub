@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync linghu-hub index.html YouTube video wall from @令狐投资 channel."""
+"""Sync linghu-hub index.html YouTube video wall from the @令狐AI複利實驗室 channel."""
 
 from __future__ import annotations
 

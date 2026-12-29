@@ -9,12 +9,14 @@ var sort = $("pc-sort"), more = $("pc-more"), status = $("pc-status");
 var CFG = window.LINGHU_MEMBERS || {};
 var API = CFG.apiUrl || (CFG.supabaseUrl ? CFG.supabaseUrl.replace(/\/$/, "") + "/functions/v1/member-api" : "");
 var NS = "http://www.w3.org/2000/svg";
-var LIMIT = 12;
+// Phones start with fewer cards so the plans below stay within reach.
+var PHONE = !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+var LIMIT = PHONE ? 6 : 12;
 var packs = [], loaded = false, loading = false;
 var state = { q: "", filter: "all", category: "", tool: "", toolsOpen: false, expanded: false, sort: "explore" };
 var PG = window.LinghuPackGuide || null;
 var toolBar = $("pc-tools");
-var TOOL_LIMIT = 10;
+var TOOL_LIMIT = PHONE ? 7 : 10;
 var dialog = null, current = null, returnFocus = null, viewed = new Set();
 
 var THEMES = {
@@ -81,7 +83,8 @@ function tagsOf(p) {
   if (/zip/i.test(str(p.format))) out.push("ZIP");
   return out;
 }
-function norm(s) { return str(s).normalize("NFKC").toLowerCase(); }
+function zh(s) { return window.LinghuZh ? window.LinghuZh.fold(s) : s; }
+function norm(s) { return zh(str(s).normalize("NFKC").toLowerCase()); }
 function terms() { return norm(state.q).split(/\s+/).filter(Boolean); }
 function matchesQuery(p) {
   var hay = norm([p.title, p.description, p.category, p.format, tagsOf(p).join(" "), toolsOf(p).join(" "), PG ? toolsOf(p).map(PG.tagKey).join(" ") : ""].join(" "));
@@ -126,7 +129,7 @@ function highlight(node, text) {
   text = str(text);
   var ts = terms();
   if (!ts.length) { node.textContent = text; return node; }
-  var lower = text.toLowerCase();
+  var lower = zh(text.toLowerCase());
   var ranges = [];
   ts.forEach(function (t) {
     var at = 0, idx;

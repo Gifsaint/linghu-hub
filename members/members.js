@@ -277,14 +277,15 @@ function section(title, list, opts) {
   if (!list.length) return "";
   return '<section class="sec' + (opts.isNew ? " new" : "") + '"><div class="sec-h"><h2>' + esc(title) + '</h2><span class="n">' + list.length + " 套</span>" + (opts.desc ? '<span class="d">' + esc(opts.desc) + "</span>" : "") + '</div><div class="grid">' + list.map(function (p) { return card(p, !!p.recent); }).join("") + "</div></section>";
 }
+function fold(s) { s = String(s).toLowerCase(); return window.LinghuZh ? window.LinghuZh.fold(s) : s; }
 function matches(p, q) {
   if (lib.tool && PG && !PG.hasTag(p, lib.tool)) return false;
   var tools = PG ? PG.list(p.tool_tags) : [];
-  return !q || (p.title + " " + p.description + " " + p.category + " " + tools.join(" ") + " " + tools.map(PG.tagKey).join(" ")).toLowerCase().indexOf(q) >= 0;
+  return !q || fold(p.title + " " + p.description + " " + p.category + " " + tools.join(" ") + " " + tools.map(PG.tagKey).join(" ")).indexOf(q) >= 0;
 }
 
 function renderPacks() {
-  var q = lib.q.toLowerCase();
+  var q = fold(lib.q);
   var list = packs.filter(function (p) {
     if (!matches(p, q)) return false;
     if (lib.cat === "all") return true;

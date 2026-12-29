@@ -6,7 +6,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-const require = createRequire("/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright/package.json");
+const require = createRequire(process.env.PLAYWRIGHT_PACKAGE || "/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright/package.json");
 const { chromium } = require("playwright");
 
 const mock = await startMock();
@@ -39,9 +39,14 @@ Deno.env.set("ALLOWED_ORIGINS", "*");
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 400));
 
-// packs: the real 51-pack vault data (titles, categories, dates), fake Drive links
-const vault = fs.readFileSync("/workspace/linghu-hub-concepts/vault-update-20261224/linghu-member-vault.html", "utf8");
-const data = JSON.parse(vault.match(/<script[^>]*id="vault-data"[^>]*>(.*?)<\/script>/s)[1]);
+// packs: the real 51-pack vault data (titles, categories, dates) where it exists, otherwise made-up packs of the same shape; fake Drive links
+const VAULT = "/workspace/linghu-hub-concepts/vault-update-20261224/linghu-member-vault.html";
+const CATS = ["AI 智能体与工具", "一本书一把神器", "人类作弊器", "知识管理与认知", "一人公司与商业", "视觉与视频流", "投资研究"];
+const data = fs.existsSync(VAULT)
+  ? JSON.parse(fs.readFileSync(VAULT, "utf8").match(/<script[^>]*id="vault-data"[^>]*>(.*?)<\/script>/s)[1])
+  : Array.from({ length: 51 }, (_, i) => i === 12 // rows 12-19 are the newest additions below
+    ? { t: "资讯早餐 · 测试包", c: CATS[0], d: "每天自动生成早报的 Skill", fmt: "Skill", date: "2026-12-24", zip: true }
+    : { t: "测试资料包 " + i, c: CATS[i % 7], d: "测试介绍", fmt: "PDF", date: "2026-12-" + String(23 - (i % 20)).padStart(2, "0"), zip: i % 3 === 0 });
 data.forEach((r, i) => S.packs.push({ id: "p" + i, slug: "pack-" + i, title: r.t, category: r.c, description: r.d, format: r.fmt, pack_date: r.date, featured: !!r.f, is_free: !!r.free, published: true, sort_order: 100 - i, folder_url: "https://drive.example/folder/" + i, zip_url: r.zip ? "https://drive.example/zip/" + i : null, created_at: i >= 12 && i <= 19 ? "2026-12-24T14:42:38Z" : "2026-12-23T08:00:02Z" }));
 S.founding.push({ email: "tester@example.com", active: true, plan: "lifetime" });
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -53,7 +58,7 @@ function addLink(purpose) {
 
 let pass = 0, fail = 0;
 const ok = (c, n, x = "") => { if (c) { pass++; console.log("  ✓", n); } else { fail++; console.log("  ✗", n, x); } };
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 const errors = [];
 
 async function flow(name, viewport, token) {
@@ -99,6 +104,8 @@ async function flow(name, viewport, token) {
   await page.fill("#lib-q", "早报");
   const found = await page.$$eval("#lib-sections .pk h3", (h) => h.map((x) => x.textContent));
   ok(found.length === 1 && /资讯早餐/.test(found[0]), name + ": search 早报 finds 资讯早餐", found.join("|"));
+  await page.fill("#lib-q", "資訊早餐");
+  ok((await page.$$eval("#lib-sections .pk h3", (h) => h.map((x) => x.textContent))).some((t) => /资讯早餐/.test(t)), name + ": Traditional search finds the Simplified title");
   await page.fill("#lib-q", "");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   ok(!overflow, name + ": no horizontal overflow");

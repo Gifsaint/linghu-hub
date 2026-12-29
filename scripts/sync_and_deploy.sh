@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
-# Sync YouTube video wall and push to origin/main if changed.
+# Sync the YouTube video wall, the most-watched list and the Gumroad figures; push to origin/main if changed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 export PATH="${HOME}/.local/bin:${PATH}"
 
-OUT="$(python3 "$ROOT/scripts/sync_youtube.py")"
-echo "$OUT"
+python3 "$ROOT/scripts/sync_youtube.py"
+# These two only refresh figures: a failure keeps the previous ones and never blocks the video wall.
+python3 "$ROOT/scripts/sync_popular.py" || echo "WARN: most-watched list not refreshed"
+python3 "$ROOT/scripts/sync_gumroad.py" || echo "WARN: Gumroad figures not refreshed"
 
-CHANGED="$(printf '%s\n' "$OUT" | awk -F= '/^CHANGED=/{print $2; exit}')"
-if [[ "${CHANGED}" != "1" ]]; then
-  echo "No video wall changes; skip commit."
-  exit 0
-fi
-
-git add index.html
+git add index.html assets/membership-stats.js
 if git diff --cached --quiet; then
-  echo "index.html staged empty after CHANGED=1; skip commit."
+  echo "No changes; skip commit."
   exit 0
 fi
 
-git commit -m "Sync YouTube videos from @令狐投资"
+git commit -m "Sync YouTube videos from @令狐AI複利實驗室"
 git push origin main
 echo "Pushed sync commit $(git rev-parse --short HEAD)"
