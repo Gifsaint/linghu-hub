@@ -99,7 +99,7 @@ try {
       await tap(page.locator('#pc-tools [data-tool="' + tool + '"]'));
       assert.equal(await page.locator(".pc-card").count(), toolCount);
       await tap(page.locator("#pc-reset"));
-      assert.equal(await page.locator(".pc-card").count(), Math.min(12, fixture.length));
+      assert.equal(await page.locator(".pc-card").count(), Math.min(mobile ? 6 : 12, fixture.length));
     });
     await check("locked preview shows steps and no copy button", async () => {
       await page.fill("#pc-search", withPrompt.title);

@@ -35,7 +35,8 @@ values
 - `scheduled_public_at` 请带上 `+08`，页面统一按 UTC+8 显示。
 - `sort_order` 数值越大越靠前；相同时新创建的在前。
 - 默认 `status = 'early_access'`、`is_active = true`。会员区只显示同时满足这两个条件的视频。
-- 正式公开后，把该行的 `status` 改为 `public`；需要隐藏时改为 `archived`，或把 `is_active` 设为 `false`。到了公开时间不会自动切换状态。
+- 到了 `scheduled_public_at`，公开首页会自动不再显示这一期的上锁预告；会员中心照常显示。数据库里的状态不会自动改变，正式公开后仍要把该行的 `status` 改为 `public`；需要隐藏时改为 `archived`，或把 `is_active` 设为 `false`。
+- 公开时间推迟时，要同时改 `scheduled_public_at`，否则首页会提前撤下预告。
 - 不公开链接本身仍可被拿到链接的人转发；网站只负责不向非会员返回这些链接。
 
 ## 安全

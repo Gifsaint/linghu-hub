@@ -38,9 +38,9 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 try {
   for (const vp of [
-    { name: "desktop", width: 1440, height: 900, cols: 3 },
-    { name: "tablet", width: 820, height: 1100, cols: 2 },
-    { name: "mobile", width: 390, height: 844, cols: 1 },
+    { name: "desktop", width: 1440, height: 900, cols: 3, first: 12 },
+    { name: "tablet", width: 820, height: 1100, cols: 2, first: 12 },
+    { name: "mobile", width: 390, height: 844, cols: 1, first: 6 },
   ]) {
     console.log(vp.name + " " + vp.width + "x" + vp.height);
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: vp.name === "mobile", hasTouch: vp.name === "mobile" });
@@ -102,9 +102,9 @@ try {
     };
     const dialogOpen = () => page.locator("#pc-dialog").evaluate(d => d.open);
 
-    await check("loads all packs, shows 12 cards in the correct grid", async () => {
+    await check("loads all packs, shows the first cards in the correct grid", async () => {
       assert(catalog.packs.length >= 51);
-      assert.equal(await count(), 12);
+      assert.equal(await count(), vp.first);
       assert.match(await page.locator("#pc-count").innerText(), new RegExp(catalog.packs.length + " 套"));
       const cols = await page.locator("#pc-grid").evaluate(g => getComputedStyle(g).gridTemplateColumns.split(" ").length);
       assert.equal(cols, vp.cols);
@@ -137,7 +137,7 @@ try {
       assert(await page.locator(".pc-empty").isVisible());
       await page.click("#pc-clear");
       assert.equal(await page.inputValue("#pc-search"), "");
-      assert.equal(await count(), 12);
+      assert.equal(await count(), vp.first);
     });
 
     await check("every category filter shows all of its packs", async () => {
@@ -151,7 +151,7 @@ try {
         assert(actual.every(x => x === c));
       }
       await page.click('.pc-pill[data-filter="all"]');
-      assert.equal(await count(), 12);
+      assert.equal(await count(), vp.first);
     });
 
     await check("expand all and collapse", async () => {
@@ -160,7 +160,7 @@ try {
       assert.equal(await page.locator("#pc-more").getAttribute("aria-expanded"), "true");
       await overflow();
       await page.click("#pc-more");
-      assert.equal(await count(), 12);
+      assert.equal(await count(), vp.first);
     });
 
     const locked = page.locator(".pc-card").filter({ has: page.locator(".pc-access.is-locked") }).first();
@@ -250,7 +250,7 @@ try {
         mode = "live";
         await page.click("#pc-grid .pc-empty button");
         await page.waitForSelector(".pc-card");
-        assert.equal(await count(), 12);
+        assert.equal(await count(), vp.first);
       });
       await check("database text is rendered as text, not HTML", async () => {
         mode = "xss";

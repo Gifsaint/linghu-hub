@@ -1,0 +1,37 @@
+/* Hero offer, buyer rating, FAQ and phone layout. Loaded after the inline styles. */
+.hero .hero-offer{margin:14px 0 6px;font-size:clamp(17px,1.75vw,23px);font-weight:700;color:#fff;line-height:1.4}
+.hero .hero-offer em{font-style:normal;color:var(--green)}
+.hero .hero-who{margin:0 0 20px;font-size:14px;font-weight:400;color:#C3CFDA}
+.mb-proof{margin:0 0 20px;font-size:13.5px;color:#FFE3A1}
+.mb-proof[hidden],.wfc[hidden]{display:none}
+.mm .mb-proof{margin:10px 0 0}
+/* .fs-btn.sec also matches the page-wide .sec spacing, which pushed the two buttons out of line. */
+.fs-btn.sec{margin-top:0}
+.fs .fs-note{margin-top:12px;font-size:12.5px}
+.fs-note a{color:var(--cyan);margin-left:6px}
+.faq details{border:1px solid var(--line);border-radius:12px;background:rgba(18,28,38,.6);margin-bottom:8px}
+.faq summary{cursor:pointer;padding:13px 16px;font-size:14.5px;font-weight:600;color:#E8EEF4}
+.faq summary:hover{color:var(--cyan)}
+.faq details p{margin:0;padding:0 16px 14px;font-size:14px;color:var(--txt2);max-width:820px}
+.faq a,footer a{color:var(--cyan)}
+footer a:hover,.faq a:hover{text-decoration:underline}
+@media (min-width:861px) and (max-width:1180px){
+  .hero{min-height:360px}
+  .hero::after{background:linear-gradient(90deg,rgba(6,10,15,.92) 0%,rgba(6,10,15,.8) 34%,rgba(6,10,15,.25) 54%,transparent 64%),linear-gradient(0deg,rgba(6,10,15,.55),transparent 28%)}
+  .hero-txt{max-width:50%}
+  .hero h1{font-size:46px}
+  .hero .stats{margin-top:16px}
+}
+@media (max-width:860px){
+  .hero .hero-offer{margin:10px 0 4px;font-size:18px}
+  .hero .hero-who{margin:0 0 14px}
+  .fs{margin-top:16px}
+}
+@media (max-width:640px){
+  .fs-packs{display:grid;gap:6px}
+  .fs-packs li{border-radius:8px}
+  .fs-kicker{display:none}
+  .ea-card .ea-visual,.ea-card.ea-feature .ea-visual{aspect-ratio:auto;min-height:0;height:56px}
+  .ea-card .ea-visual .ea-lock,.ea-card .ea-visual .ea-terminal{display:none}
+  .faq summary{padding:14px}
+}

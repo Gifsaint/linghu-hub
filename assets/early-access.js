@@ -20,6 +20,11 @@ function timeText(v) {
     .formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
   return "公开时间 " + p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " (UTC+8)";
 }
+// Once the scheduled time has passed the video is public, so it is no longer shown as locked.
+function isPublic(item) {
+  var t = Date.parse(item.scheduled_public_at || "");
+  return !isNaN(t) && t <= Date.now();
+}
 function track(name, params) { try { if (typeof window.gtag === "function") window.gtag("event", name, params || {}); } catch (e) {} }
 
 function card(item) {
@@ -63,7 +68,7 @@ fetch(API.replace(/\/$/, "") + "/early-access-teaser", {
   if (!r.ok) throw new Error("teaser unavailable");
   return r.json();
 }).then(function (d) {
-  var items = d && Array.isArray(d.early_access) ? d.early_access.filter(function (x) { return x && x.status === "early_access"; }) : [];
+  var items = d && Array.isArray(d.early_access) ? d.early_access.filter(function (x) { return x && x.status === "early_access" && !isPublic(x); }) : [];
   if (!items.length) return; // keep the static locked benefit showcase
   // Do not replace the card while a visitor has the membership dialog open from it.
   grid.innerHTML = items.map(function (x, i) {
