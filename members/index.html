@@ -117,7 +117,16 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
 .ea-copy-status{font-size:12px;color:var(--txt2)}
 @media(max-width:860px){.ea-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.ea-member{padding:14px}.ea-episode{padding:12px}.ea-member h2{font-size:20px}}
+.pk-steps{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025)}
+.pk-steps summary{cursor:pointer;padding:7px 11px;color:var(--cyan);font-size:12.5px;font-weight:600}
+.pk-steps .pg-steps{padding:2px 11px 11px}
+.pk-steps .pg-steps li{font-size:13px}
+#lib-tools{margin:10px 0 12px}
+.pg-more{border:0;background:none;color:var(--txt2);font-size:12px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pk-copy{display:grid;gap:5px;margin-top:2px}
+.pk-copy .pg-copy{width:100%}
 </style>
+<link rel="stylesheet" href="../assets/pack-guide.css?v=1" />
 </head>
 <body>
 <header class="top">
@@ -240,6 +249,7 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
         <input id="lib-q" type="search" placeholder="搜索资料包、工具或 Skill" autocomplete="off" aria-label="搜索会员资料包" />
         <div class="pills" id="lib-pills" role="group" aria-label="资料分类"></div>
       </div>
+      <div class="pg-filter" id="lib-tools" role="group" aria-label="按适用工具筛选" hidden></div>
       <div class="row" style="justify-content:space-between"><span class="muted small" id="lib-count"></span><span class="muted small">下载链接都在 Google 云盘，点开即可查看或下载</span></div>
       <div id="lib-sections" aria-live="polite"></div>
       <div class="grid" id="lib-grid" hidden></div>
@@ -249,6 +259,7 @@ input:focus{border-color:rgba(24,230,222,.55);box-shadow:0 0 0 3px rgba(24,230,2
 
 <script src="../assets/member-config.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="members.js?v=5"></script>
+<script src="../assets/pack-guide.js?v=1"></script>
+<script src="members.js?v=6"></script>
 </body>
 </html>

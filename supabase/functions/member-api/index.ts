@@ -34,6 +34,7 @@ import {
   EARLY_MEMBER_FIELDS, earlyTeaserView, earlyMemberView,
 } from "../_shared/early_access_logic.js";
 import { PUBLIC_CATALOG_FIELDS, catalogSecrets, publicCatalogView } from "../_shared/public_catalog_logic.js";
+import { GUIDE_PUBLIC_FIELDS, GUIDE_MEMBER_FIELDS, publicGuideView, memberGuideView, guideIndex } from "../_shared/pack_guide_logic.js";
 import {
   looksLikeEmail, saleProductKey, saleBelongsToEmail, evaluateSale, pickBestSale, decideEmailAccess,
 } from "../_shared/email_login_logic.js";
@@ -569,7 +570,21 @@ async function publicCatalog(req: Request) {
     "&order=pack_date.desc,sort_order.desc,created_at.desc,id.asc");
   if (!Array.isArray(rows)) throw new Error("invalid catalog response");
   const secrets = catalogSecrets(rows);
-  const packs = await Promise.all(rows.filter((r: any) => r.published === true).map((r: any) => publicCatalogView(r, secrets)));
+  const visible = rows.filter((r: any) => r.published === true);
+  // Locked prompts are never read on the public path. A guide failure must not take down the catalog.
+  let guides = new Map<string, any>(), freePrompts = new Map<string, any>();
+  try {
+    const freeSlugs = visible.filter((r: any) => r.is_free === true && /^[A-Za-z0-9_-]+$/.test(String(r.slug || ""))).map((r: any) => r.slug);
+    const [g, f] = await Promise.all([
+      db("member_pack_guides?select=" + GUIDE_PUBLIC_FIELDS.join(",")),
+      freeSlugs.length ? db("member_pack_guides?select=slug,core_prompt,prompt_hint&slug=in.(" + freeSlugs.join(",") + ")") : [],
+    ]);
+    guides = guideIndex(g); freePrompts = guideIndex(f);
+  } catch (e) { console.error("member-api public guides error", (e as Error).message); }
+  const packs = await Promise.all(visible.map(async (r: any) => ({
+    ...(await publicCatalogView(r, secrets)),
+    ...(await publicGuideView(r, guides.get(r.slug), freePrompts.get(r.slug), secrets)),
+  })));
   return json(req, 200, { ok: true, count: packs.length, packs });
 }
 
@@ -625,7 +640,7 @@ Deno.serve(async (req) => {
       if (!decision.active) return json(req, 403, { ok: false, error: "no_active_membership", ...statusPayload(user, decision, row, override) });
       // Every active site member (monthly, yearly, lifetime, granted) gets early access.
       // An early-access failure must not take down the existing pack library.
-      const [packs, early] = await Promise.all([
+      const [packs, early, guides] = await Promise.all([
         db("member_packs?published=is.true&select=slug,title,category,description,format,pack_date,featured,is_free,sort_order,created_at,folder_url,zip_url"),
         earlyAccessForMember().then(
           (items) => ({ early_access: items }),
@@ -634,9 +649,15 @@ Deno.serve(async (req) => {
             return { early_access: [], early_access_error: true };
           },
         ),
+        // Prompts ship with the library so copying stays synchronous inside the tap (required by mobile Safari).
+        db("member_pack_guides?select=" + GUIDE_MEMBER_FIELDS.join(",")).then(guideIndex, (e) => {
+          console.error("member-api guides error", (e as Error).message);
+          return new Map();
+        }),
       ]);
       const sorted = sortPacksNewestFirst(packs);
-      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: sorted.map((p: any) => ({ ...packView(p, true), recent: Date.parse(p.created_at) > FIRST_IMPORT_END })), ...early });
+      const views = await Promise.all(sorted.map(async (p: any) => ({ ...packView(p, true), ...(await memberGuideView(guides.get(p.slug))), recent: Date.parse(p.created_at) > FIRST_IMPORT_END })));
+      return json(req, 200, { ok: true, ...statusPayload(user, decision, row, override), packs: views, ...early });
     }
 
     if (action === "early_access") {

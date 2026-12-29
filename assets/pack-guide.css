@@ -1,0 +1,29 @@
+/* Shared styles for pack tool tags, 3-step usage and prompt copy. */
+.pg-tools{display:flex;flex-wrap:wrap;gap:5px}
+.pg-tool{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border:1px solid rgba(24,230,222,.32);border-radius:4px;background:rgba(24,230,222,.07);color:#9ff3ee;font:500 11px/1.7 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.pg-tool::before{content:"#";opacity:.55}
+button.pg-tool{cursor:pointer;font-size:12px;padding:3px 9px;min-height:28px}
+button.pg-tool:hover,button.pg-tool[aria-pressed=true]{border-color:#18e6de;background:rgba(24,230,222,.2);color:#fff;box-shadow:0 0 12px -4px rgba(24,230,222,.8)}
+.pg-tool i{font-style:normal;opacity:.6;margin-left:2px}
+.pg-filter{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.pg-filter[hidden]{display:none}
+.pg-filter-label{color:#8fa1b3;font:600 11.5px/1.6 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;margin-right:4px;white-space:nowrap}
+.pg-steps{list-style:none;counter-reset:pg;margin:0;padding:0;display:grid;gap:8px}
+.pg-steps li{counter-increment:pg;position:relative;padding:1px 0 1px 32px;margin:0;color:#c9d5e1;font-size:13.5px;line-height:1.6;overflow-wrap:anywhere}
+.pg-steps li::before{content:counter(pg);position:absolute;left:0;top:1px;width:22px;height:22px;border:1px solid rgba(24,230,222,.55);border-radius:6px;background:rgba(24,230,222,.1);color:#18e6de;font:700 12px/20px "JetBrains Mono",ui-monospace,Menlo,monospace;text-align:center;box-sizing:border-box}
+.pg-steps li:not(:last-child)::after{content:"";position:absolute;left:10.5px;top:24px;bottom:-8px;width:1px;background:rgba(24,230,222,.3)}
+.pg-copy{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid rgba(245,196,81,.6);border-radius:9px;background:linear-gradient(135deg,rgba(245,196,81,.2),rgba(245,196,81,.07));color:#ffd978;font-size:13.5px;font-weight:700;line-height:1.3;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .15s,box-shadow .15s}
+.pg-copy:hover{background:rgba(245,196,81,.26);box-shadow:0 0 16px -5px rgba(245,196,81,.8)}
+.pg-copy.is-copied{border-color:rgba(74,222,128,.7);background:rgba(74,222,128,.16);color:#86efac}
+.pg-copy:focus-visible,button.pg-tool:focus-visible{outline:2px solid #18e6de;outline-offset:2px}
+.pg-hint{display:block;color:#93a3b4;font-size:12px;line-height:1.5}
+.pg-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:100000;width:max-content;max-width:min(440px,calc(100vw - 28px));box-sizing:border-box;display:grid;gap:3px;padding:11px 18px;border:1px solid rgba(74,222,128,.65);border-radius:12px;background:rgba(10,20,24,.97);color:#e8eef4;box-shadow:0 10px 36px rgba(0,0,0,.55),0 0 22px -6px rgba(74,222,128,.6);text-align:center;pointer-events:none;animation:pg-in .18s ease-out}
+.pg-toast b{color:#86efac;font-size:14px}
+.pg-toast span{color:#c9d5e1;font-size:12.5px;line-height:1.5}
+.pg-manual{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:100000;width:min(480px,calc(100vw - 24px));box-sizing:border-box;display:grid;gap:8px;padding:14px;border:1px solid rgba(24,230,222,.5);border-radius:12px;background:#0d141c;color:#e8eef4;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.pg-manual p{margin:0;font-size:13px}
+.pg-manual textarea{width:100%;box-sizing:border-box;font-size:16px;background:#070c11;color:#e8eef4;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px;-webkit-user-select:text;user-select:text}
+.pg-manual button{justify-self:end;padding:6px 14px;border:1px solid rgba(255,255,255,.25);border-radius:8px;background:none;color:#e8eef4;cursor:pointer}
+@keyframes pg-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (max-width:700px){.pg-filter{flex-wrap:nowrap;overflow-x:auto;padding:3px 2px 7px;scrollbar-width:thin;overscroll-behavior-x:contain}.pg-filter>*{flex:none}}
+@media (prefers-reduced-motion:reduce){.pg-toast{animation:none}}

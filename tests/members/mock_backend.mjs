@@ -24,7 +24,7 @@ export function startMock({ port = 0 } = {}) {
     sentEmails: [],     // captured Resend requests
     resendFail: false,
     linkSeq: 1, emailStatus: [],
-    founding: [], mailLog: [], earlyAccess: [],
+    founding: [], mailLog: [], earlyAccess: [], guides: [],
     activation: [],       // member_activation_tokens
     appsScript: [],       // captured Apps Script sender requests
     appsScriptFail: false,
@@ -41,7 +41,7 @@ export function startMock({ port = 0 } = {}) {
   }
   function readBody(req) { return new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); }); }
 
-  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus, member_founding: state.founding, member_mail_log: state.mailLog, member_activation_tokens: state.activation, early_access_videos: state.earlyAccess }[name]; }
+  function table(name) { return { member_licenses: state.licenses, member_packs: state.packs, member_overrides: state.overrides, member_attempts: state.attempts, member_settings: state.settings, member_email_status: state.emailStatus, member_founding: state.founding, member_mail_log: state.mailLog, member_activation_tokens: state.activation, early_access_videos: state.earlyAccess, member_pack_guides: state.guides }[name]; }
 
   function match(row, params) {
     for (const [k, v] of params) {

@@ -208,3 +208,12 @@ body.pc-lock{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  #resources *, .pc-dialog,.pc-dialog *{animation:none!important;transition:none!important}
 }
+
+/* Tool tags, 3-step usage and prompt copy */
+.pc-tool-more{align-self:center;color:#8fa1b3;font:500 11px/1.6 ui-monospace,Menlo,monospace}
+.pc-tool-toggle{padding:3px 8px;border:0;background:none;color:#9fb0c1;font-size:12px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pc-guide{margin-top:16px;padding:14px 16px;border:1px solid rgba(24,230,222,.2);border-radius:12px;background:linear-gradient(160deg,rgba(24,230,222,.07),rgba(8,14,20,.4))}
+.pc-guide h4:not(:first-child){margin-top:14px}
+.pc-copy-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}
+.pc-copy-row .pg-hint{flex:1 1 180px}
+@media (max-width:700px){.pc-guide{padding:12px}.pc-copy-row .pg-copy{width:100%}}
