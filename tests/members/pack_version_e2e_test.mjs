@@ -46,7 +46,9 @@ const fixture = process.env.VERSION_FIXTURE ? JSON.parse(fs.readFileSync(process
 }));
 const target = fixture.find((p) => p.pack_version);
 const plain = fixture.find((p) => !p.pack_version);
-const label = target.pack_version + " · " + target.pack_updated_on.slice(5) + " 更新";
+const labelOf = (p) => p.pack_version + " · " + p.pack_updated_on + " 更新";
+const label = labelOf(target);
+const versioned = fixture.filter((p) => p.pack_version);
 const bare = fixture.map(({ pack_version, pack_updated_on, ...p }) => p);
 const partial = bare.map((p, i) => i === 0 ? { ...p, pack_version: "v3.0" } : i === 1 ? { ...p, pack_updated_on: "2026-12-29" } : i === 2 ? { ...p, pack_version: "<b>x</b>", pack_updated_on: "2026-12-29" } : p);
 let data = fixture;
@@ -56,9 +58,9 @@ const lib = () => data.map((p) => ({ id: p.slug, title: p.title, category: p.cat
   ...(p.core_prompt ? { core_prompt: p.core_prompt, prompt_hint: p.prompt_hint } : {}),
   ...(p.pack_version ? { pack_version: p.pack_version } : {}), ...(p.pack_updated_on ? { pack_updated_on: p.pack_updated_on } : {}) }));
 try {
-  for (const vp of [{ name: "desktop", width: 1440, height: 960 }, { name: "mobile", width: 390, height: 844 }]) {
+  for (const vp of [{ name: "desktop", width: 1440, height: 960 }, { name: "mobile", width: 390, height: 844 }, { name: "mobile375", width: 375, height: 812 }]) {
     console.log(vp.name);
-    const mobile = vp.name === "mobile";
+    const mobile = vp.name.startsWith("mobile");
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile });
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" };
     await ctx.route("**/*", (route) => {
@@ -83,7 +85,15 @@ try {
     const expand = async () => { if ((await page.locator(".pc-card").count()) < data.length) await tap(page.locator("#pc-more")); };
     const orders = async () => { const o = {}; await expand(); for (const s of ["newest", "featured", "explore"]) { await page.selectOption("#pc-sort", s); await expand(); o[s] = await page.locator(".pc-card").evaluateAll((l) => l.map((c) => c.dataset.slug)); } return o; };
     const cardOf = (p) => page.locator('.pc-card[data-slug="' + p.slug + '"]');
-    const inside = (loc) => loc.evaluate((b) => { const r = b.getBoundingClientRect(), c = b.closest(".pc-card, .pk, dialog").getBoundingClientRect(); return r.width > 0 && r.left >= c.left && r.right <= c.right && r.height < 34; });
+    // The badge stays on one line, inside its container, and clear of the title and neighbouring badges.
+    const inside = (loc) => loc.evaluate((b) => {
+      const box = b.closest(".pc-card, .pk, dialog"), r = b.getBoundingClientRect(), c = box.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(b);
+      const tops = new Set([...range.getClientRects()].map((x) => Math.round(x.top)));
+      const others = [...box.querySelectorAll(".pc-title, .pk h3, .pk-top, #pc-modal-title, .pc-modal-title-row, .pc-close"), ...[...b.parentElement.children].filter((x) => x !== b)];
+      const clear = others.every((o) => { const x = o.getBoundingClientRect(); return r.right <= x.left || r.left >= x.right || r.bottom <= x.top || r.top >= x.bottom; });
+      return r.width > 0 && r.left >= c.left && r.right <= c.right && r.height < 34 && tops.size === 1 && b.scrollWidth <= b.clientWidth + 1 && clear;
+    });
     const center = (loc) => loc.evaluate((c) => window.scrollTo(0, scrollY + c.getBoundingClientRect().top - Math.max(90, (innerHeight - c.offsetHeight) / 2)));
 
     await home(bare);
@@ -93,7 +103,8 @@ try {
     await home(fixture);
     await check("catalog order is unchanged in every sort mode", async () => assert.deepEqual(await orders(), before));
     await check("only the upgraded catalog card shows the badge", async () => {
-      assert.equal(await page.locator(".pg-ver").count(), 1);
+      assert.equal(await page.locator(".pg-ver").count(), versioned.length);
+      for (const p of versioned) { assert.equal(await cardOf(p).locator(".pg-ver").textContent(), labelOf(p)); assert(await inside(cardOf(p).locator(".pg-ver"))); }
       const b = cardOf(target).locator(".pg-ver");
       assert.equal(await b.textContent(), label);
       assert.equal(await cardOf(target).locator(".pc-date").textContent(), target.pack_date);
@@ -105,6 +116,12 @@ try {
       await tap(cardOf(plain));
       assert.equal(await page.locator("#pc-dialog .pg-ver").count(), 0);
       await page.click(".pc-close");
+      for (const p of versioned.slice(1)) {
+        await tap(cardOf(p)); await page.waitForTimeout(400);
+        assert.equal(await page.locator("#pc-dialog .pg-ver").textContent(), labelOf(p));
+        assert(await inside(page.locator("#pc-dialog .pg-ver")));
+        await page.click(".pc-close");
+      }
       await tap(cardOf(target));
       const b = page.locator("#pc-dialog .pg-ver");
       assert.equal(await b.textContent(), label);
@@ -127,11 +144,13 @@ try {
       const n = await cards.count();
       assert(n >= 1);
       for (let i = 0; i < n; i++) {
-        assert.equal(await cards.nth(i).locator("h3").textContent(), target.title);
-        assert.equal(await cards.nth(i).locator(".pg-ver").textContent(), label);
-        assert((await cards.nth(i).locator(".pk-top").textContent()).includes(target.pack_date));
+        const t = await cards.nth(i).locator("h3").textContent(), p = versioned.find((x) => x.title === t);
+        assert(p, t);
+        assert.equal(await cards.nth(i).locator(".pg-ver").textContent(), labelOf(p));
+        assert((await cards.nth(i).locator(".pk-top").textContent()).includes(p.pack_date));
         assert(await inside(cards.nth(i).locator(".pg-ver")));
       }
+      for (const p of versioned) assert((await cards.locator("h3").allTextContents()).includes(p.title));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await cards.last().evaluate((c) => { window.scrollTo(0, scrollY + c.getBoundingClientRect().top - 80); const bar = Math.max(70, document.querySelector("#library .tools").getBoundingClientRect().bottom); if (bar < innerHeight * 0.6) window.scrollBy(0, c.getBoundingClientRect().top - bar - 30); });
       await shot("members_card");
