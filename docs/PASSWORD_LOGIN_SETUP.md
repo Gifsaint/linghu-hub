@@ -47,7 +47,7 @@ Without the key, add `--sql` to `link` or `add`: the script writes the link file
 
 ## Future Gumroad buyers
 
-There is no automatic signup. When a new sale comes in, 令狐 checks the buyer's email, runs `add <email>`, and sends the activation link to the buyer personally (e.g. by email from his own Gmail, or WeChat). After that the buyer logs in with email + password.
+Self-service activation with a Gumroad license key exists but is off by default, see `SELF_ACTIVATION.md`. While it is off: when a new sale comes in, 令狐 checks the buyer's email, runs `add <email>`, and sends the activation link to the buyer personally (e.g. by email from his own Gmail, or WeChat). After that the buyer logs in with email + password.
 
 ## Go-live steps
 

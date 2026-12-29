@@ -36,6 +36,7 @@ await new Promise((r) => proxy.listen(18818, "127.0.0.1", r));
 
 Deno.env.set("SUPABASE_URL", SB); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service"); Deno.env.set("SUPABASE_ANON_KEY", "anon");
 Deno.env.set("ALLOWED_ORIGINS", "*");
+Deno.env.set("GUMROAD_API_BASE", SB);
 await import("../../supabase/functions/member-api/index.ts");
 await new Promise((r) => setTimeout(r, 400));
 
@@ -137,6 +138,34 @@ async function flow(name, viewport, token) {
 
 await flow("desktop", { width: 1280, height: 860 }, addLink("activate"));
 await flow("mobile", { width: 390, height: 844 }, addLink("reset"));
+
+// Self-service activation: hidden until the backend offers it, then email + license key + password opens the library.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push("self " + e.message));
+  await page.goto(SITE + "/members/", { waitUntil: "networkidle" });
+  ok(!(await page.isVisible("#self-act")), "self: hidden while switched off");
+  Deno.env.set("SELF_ACTIVATION_ENABLED", "true");
+  S.settings[0].value = "PID_M"; S.settings[1].value = "PID_L";
+  const key = "AAAA1111-BBBB2222-CCCC3333-DDDD4444";
+  S.gumroad[key] = { product: "PID_L", status: 200, body: { success: true, purchase: { email: "buyer@example.com", product_id: "PID_L", sale_id: "s1" } } };
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("#btn-self", { state: "visible", timeout: 5000 });
+  ok(!(await page.isVisible("#form-self")), "self: form folded at first");
+  await page.click("#btn-self");
+  await page.fill("#sa-email", "buyer@example.com"); await page.fill("#sa-key", key.replace("AAAA", "ZZZZ")); await page.fill("#sa-pass", "my new password");
+  if (Deno.env.get("SCREENSHOT_DIR")) await page.screenshot({ path: Deno.env.get("SCREENSHOT_DIR") + "/phone-self-activation.png" });
+  await page.click("#form-self button[type=submit]");
+  await page.waitForSelector("#auth-msg.err");
+  ok(/对不上/.test(await page.textContent("#auth-msg")), "self: wrong key explained");
+  await page.fill("#sa-key", key);
+  await page.click("#form-self button[type=submit]");
+  await page.waitForSelector("#lib-sections .pk", { timeout: 10000 });
+  ok(/创始终身会员/.test(await page.textContent("#welcome-title")), "self: buyer lands in the library");
+  ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), "self: no horizontal overflow");
+  await ctx.close();
+}
 await browser.close(); site.close(); proxy.close(); mock.server.close();
 ok(errors.length === 0, "no page errors", errors.join(" | "));
 console.log("\n" + pass + " passed, " + fail + " failed");
