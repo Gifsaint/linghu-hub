@@ -80,3 +80,12 @@ export async function isUnsafePublicText(value, secrets = []) {
   const lower = text.toLowerCase();
   return LINK.test(text) || secrets.some((s) => lower.includes(s.toLowerCase())) || await containsParent(text);
 }
+
+// Upgrade badge fields are public-safe. They are returned only as a valid pair, so packs without one are unchanged.
+export const PACK_VERSION_FIELDS = ["pack_version", "pack_updated_on"];
+export function packVersionView(row) {
+  const v = row && row.pack_version, d = row && row.pack_updated_on;
+  if (typeof v !== "string" || !/^v[0-9]{1,3}(\.[0-9]{1,3}){0,2}$/.test(v)) return {};
+  if (typeof d !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) return {};
+  return { pack_version: v, pack_updated_on: d };
+}

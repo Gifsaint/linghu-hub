@@ -17,7 +17,7 @@ function assertSafe(data, secrets = []) {
   assert.equal(data.count, data.packs.length);
   for (const p of data.packs) {
     const extra = "tool_tags" in p ? ["tool_tags", "usage_steps", ...(p.is_free && "core_prompt" in p ? ["core_prompt", "prompt_hint"] : [])] : [];
-    assert.deepEqual(Object.keys(p).sort(), [...ALLOWED, ...extra].sort());
+    assert.deepEqual(Object.keys(p).sort(), [...ALLOWED, ...extra, ...("pack_version" in p ? ["pack_version", "pack_updated_on"] : [])].sort());
     const text = JSON.stringify({ ...p, core_prompt: undefined });
     assert(!/drive\.google\.com|https?:\/\//i.test(text), "link found in " + p.slug);
     for (const secret of secrets) assert(!text.includes(secret), "private value found in " + p.slug);

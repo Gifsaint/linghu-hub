@@ -158,6 +158,10 @@ function categoryPill(p) {
 function accessBadge(p) {
   return el("span", "pc-access " + (p.is_free ? "is-free" : "is-locked"), p.is_free ? "✨ 免费体验" : "🔒 会员解锁");
 }
+function versionBadge(p) {
+  var label = PG && PG.versionLabel ? PG.versionLabel(p) : "";
+  return label ? el("span", "pg-ver", label) : null;
+}
 function number(p) {
   var n = Number(p.sort_order);
   if (!Number.isFinite(n) || n <= 0) n = packs.indexOf(p) + 1;
@@ -196,6 +200,8 @@ function card(p) {
   b.appendChild(art);
 
   var body = el("span", "pc-body");
+  var ver = versionBadge(p);
+  if (ver) body.appendChild(ver);
   var title = highlight(el("span", "pc-title"), p.title);
   body.appendChild(title);
   body.appendChild(highlight(el("span", "pc-desc"), p.description || "点击查看这套资料的详细信息。"));
@@ -474,6 +480,8 @@ function fillPreview(p) {
   var meta = el("div", "pc-modal-meta");
   meta.appendChild(categoryPill(p));
   meta.appendChild(accessBadge(p));
+  var ver = versionBadge(p);
+  if (ver) meta.appendChild(ver);
   head.appendChild(meta);
   var titleRow = el("div", "pc-modal-title-row");
   var emblem = el("div", "pc-modal-emblem");
@@ -652,6 +660,7 @@ function load() {
         category: str(p.category) || "其他", description: str(p.description), format: str(p.format),
         pack_date: str(p.pack_date), featured: p.featured === true, is_free: p.is_free === true,
         sort_order: Number(p.sort_order) || 0, updated_at: str(p.updated_at),
+        pack_version: str(p.pack_version), pack_updated_on: str(p.pack_updated_on),
         tool_tags: PG ? PG.list(p.tool_tags) : [], usage_steps: PG ? PG.list(p.usage_steps) : [],
         core_prompt: p.is_free === true && typeof p.core_prompt === "string" ? p.core_prompt : "",
         prompt_hint: p.is_free === true ? str(p.prompt_hint) : ""

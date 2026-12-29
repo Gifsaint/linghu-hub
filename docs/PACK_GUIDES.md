@@ -7,6 +7,10 @@
 - 不要把会员 Prompt 提交到这个公开仓库。新增或修改内容请在 Supabase Table Editor 或 SQL Editor 中操作，保存后刷新即可。
 - 复制成功会记录 GA4 事件 `copy_core_prompt`（参数 `pack_id` 为资料包 slug）。会员区只在复制时加载 GA，不发送页面浏览。
 
+## 升级已有资料包
+
+升级已有资料包时，按原来的 `slug` 更新 `member_packs` 和 `member_pack_guides`，不要用 `packs_sql.py --add`。每次的更新单都会带上版本号（`pack_version`）和更新日期（`pack_updated_on`），首发日期 `pack_date` 和排序不变。详见 [PUBLIC_CATALOG.md](PUBLIC_CATALOG.md)。
+
 ## 上线
 
 合并前需要重新部署 `member-api` Edge Function（包含 `supabase/functions/_shared/` 下的全部文件，保持 `verify_jwt = true`）。旧版接口下前端照常工作，只是不显示新内容。

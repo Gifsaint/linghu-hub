@@ -269,7 +269,8 @@ function card(p, markNew) {
   var acts = "";
   if (p.folder) acts += '<a class="rb pri" href="' + esc(p.folder) + '" target="_blank" rel="noopener noreferrer">打开文件夹</a>';
   if (p.zip) acts += '<a class="rb" href="' + esc(p.zip) + '" target="_blank" rel="noopener noreferrer">下载 ZIP</a>';
-  return '<article class="pk' + (markNew ? " new" : "") + '"><div class="pk-top"><span class="tag">' + esc(p.category) + "</span>" + (markNew ? '<span class="tag new">新上</span>' : "") + (p.featured ? '<span class="tag">精选</span>' : "") + (p.free ? '<span class="tag free">免费体验</span>' : "") + '<span class="tag">' + esc(p.date) + '</span></div><h3>' + esc(p.title) + "</h3><p>" + esc(p.description) + "</p>" + guideHtml(p) + '<div class="pk-foot"><span class="fmt">' + esc(p.format) + '</span><div class="acts">' + acts + "</div></div></article>";
+  var ver = PG && PG.versionLabel ? PG.versionLabel(p) : "";
+  return '<article class="pk' + (markNew ? " new" : "") + '"><div class="pk-top"><span class="tag">' + esc(p.category) + "</span>" + (markNew ? '<span class="tag new">新上</span>' : "") + (p.featured ? '<span class="tag">精选</span>' : "") + (p.free ? '<span class="tag free">免费体验</span>' : "") + '<span class="tag">' + esc(p.date) + '</span></div>' + (ver ? '<span class="pg-ver">' + esc(ver) + "</span>" : "") + '<h3>' + esc(p.title) + "</h3><p>" + esc(p.description) + "</p>" + guideHtml(p) + '<div class="pk-foot"><span class="fmt">' + esc(p.format) + '</span><div class="acts">' + acts + "</div></div></article>";
 }
 function section(title, list, opts) {
   opts = opts || {};

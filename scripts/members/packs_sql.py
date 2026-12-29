@@ -9,7 +9,8 @@ Usage:
   # First import: all packs from the member vault HTML the buyers received
   python3 scripts/members/packs_sql.py --vault ~/linghu-member-vault.html --out ~/member-packs-seed.sql
 
-  # Add one new pack later
+  # Add one new pack later. Never use --add to upgrade an existing pack;
+  # update it by its original slug instead (see docs/PUBLIC_CATALOG.md).
   python3 scripts/members/packs_sql.py --add --title "新资料包标题" --category "AI 智能体与工具" \
       --desc "一句话介绍" --folder "https://drive.google.com/drive/folders/..." \
       --zip "https://drive.google.com/file/d/.../view" --date 2026-12-30 --out ~/new-pack.sql
