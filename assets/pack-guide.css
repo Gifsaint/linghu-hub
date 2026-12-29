@@ -27,3 +27,8 @@ button.pg-tool:hover,button.pg-tool[aria-pressed=true]{border-color:#18e6de;back
 @keyframes pg-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (max-width:700px){.pg-filter{flex-wrap:nowrap;overflow-x:auto;padding:3px 2px 7px;scrollbar-width:thin;overscroll-behavior-x:contain}.pg-filter>*{flex:none}}
 @media (prefers-reduced-motion:reduce){.pg-toast{animation:none}}
+/* Upgrade badge */
+.pg-ver{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;max-width:100%;box-sizing:border-box;padding:2px 10px;border:1px solid rgba(255,92,190,.65);border-radius:3px 10px 3px 10px;background:linear-gradient(110deg,rgba(255,92,190,.24),rgba(168,85,247,.14));color:#ffb3e1;font:700 11.5px/1.6 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 14px -5px rgba(255,92,190,.85)}
+.pg-ver::before{content:"";flex:none;width:6px;height:6px;background:#ff5cbe;transform:rotate(45deg);box-shadow:0 0 6px #ff5cbe}
+.pc-body .pg-ver{margin:0 0 8px}
+.pc-modal-meta .pg-ver{align-self:center}

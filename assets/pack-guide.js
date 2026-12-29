@@ -117,5 +117,13 @@ function copyPrompt(btn, o) {
   });
 }
 
-window.LinghuPackGuide = { tagKey: tagKey, list: list, tagCounts: tagCounts, hasTag: hasTag, copyPrompt: copyPrompt, clear: clear };
+// Upgrade badge, e.g. "v2.0 · 12-29 更新". Empty unless both fields are valid.
+function versionLabel(p) {
+  var v = p && p.pack_version, d = p && p.pack_updated_on;
+  if (typeof v !== "string" || !/^v[0-9]{1,3}(\.[0-9]{1,3}){0,2}$/.test(v)) return "";
+  if (typeof d !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) return "";
+  return v + " · " + d.slice(5) + " 更新";
+}
+
+window.LinghuPackGuide = { versionLabel: versionLabel, tagKey: tagKey, list: list, tagCounts: tagCounts, hasTag: hasTag, copyPrompt: copyPrompt, clear: clear };
 })();

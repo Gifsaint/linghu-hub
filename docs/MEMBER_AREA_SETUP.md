@@ -72,6 +72,12 @@ If later you want "reset by email", set up custom SMTP and add the standard rese
 then paste `~/new-pack.sql` into the SQL editor. Or add a row directly in Table editor → `member_packs`.
 Hide a pack without deleting it: set `published = false`.
 
+## Upgrading an existing pack
+
+Update the existing row by its original `slug`. Never use `packs_sql.py --add` for an upgrade: it derives the slug from the title and overwrites `pack_date` and `sort_order`.
+Each update sheet includes a version (`pack_version`, e.g. `v2.0`) and an update date (`pack_updated_on`). Keep `pack_date` as the first-release date; sorting does not change.
+See [PUBLIC_CATALOG.md](PUBLIC_CATALOG.md).
+
 ## Owner controls
 
 - See members: `select * from public.member_overview;`
