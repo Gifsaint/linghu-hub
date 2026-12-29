@@ -11,7 +11,10 @@ var API = CFG.apiUrl || (CFG.supabaseUrl ? CFG.supabaseUrl.replace(/\/$/, "") + 
 var NS = "http://www.w3.org/2000/svg";
 var LIMIT = 12;
 var packs = [], loaded = false, loading = false;
-var state = { q: "", filter: "all", category: "", expanded: false, sort: "explore" };
+var state = { q: "", filter: "all", category: "", tool: "", toolsOpen: false, expanded: false, sort: "explore" };
+var PG = window.LinghuPackGuide || null;
+var toolBar = $("pc-tools");
+var TOOL_LIMIT = 10;
 var dialog = null, current = null, returnFocus = null, viewed = new Set();
 
 var THEMES = {
@@ -23,6 +26,10 @@ var THEMES = {
   "视觉与视频流": { c: "244,114,208", code: "VISUAL", icon: ["M3 5h18v14H3z", "M10 9l5 3-5 3z", "M3 9h3M3 15h3M18 9h3M18 15h3"] },
   "投资研究": { c: "245,196,81", code: "INVEST", icon: ["M3 3v18h18", "M6 16l5-5 4 3 6-8", "M16 6h5v5"] }
 };
+// Category names were converted to Traditional Chinese in the database.
+[["AI 智能體與工具", "AI 智能体与工具"], ["一本書一把神器", "一本书一把神器"], ["人類作弊器", "人类作弊器"],
+ ["知識管理與認知", "知识管理与认知"], ["一人公司與商業", "一人公司与商业"], ["視覺與視頻流", "视觉与视频流"],
+ ["投資研究", "投资研究"]].forEach(function (a) { THEMES[a[0]] = THEMES[a[1]]; });
 var FALLBACK = { c: "103,232,249", code: "LAB", icon: ["M12 2 3 7v10l9 5 9-5V7z", "M3 7l9 5 9-5M12 12v10"] };
 var LOCK = ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4", "M12 15v2"];
 var TAGS = [
@@ -77,10 +84,12 @@ function tagsOf(p) {
 function norm(s) { return str(s).normalize("NFKC").toLowerCase(); }
 function terms() { return norm(state.q).split(/\s+/).filter(Boolean); }
 function matchesQuery(p) {
-  var hay = norm([p.title, p.description, p.category, p.format, tagsOf(p).join(" ")].join(" "));
+  var hay = norm([p.title, p.description, p.category, p.format, tagsOf(p).join(" "), toolsOf(p).join(" "), PG ? toolsOf(p).map(PG.tagKey).join(" ") : ""].join(" "));
   return terms().every(function (t) { return hay.indexOf(t) >= 0; });
 }
+function toolsOf(p) { return p.tool_tags || []; }
 function inFilter(p) {
+  if (state.tool && PG && !PG.hasTag(p, state.tool)) return false;
   if (state.filter === "free") return p.is_free === true;
   if (state.filter === "featured") return p.featured === true;
   if (state.filter === "category") return p.category === state.category;
@@ -92,9 +101,9 @@ function newest(a, b) {
 function categories() {
   var m = new Map();
   packs.forEach(function (p) { m.set(p.category, (m.get(p.category) || 0) + 1); });
-  var order = Object.keys(THEMES);
+  var order = Object.keys(THEMES).slice(0, 7).map(function (k) { return THEMES[k]; });
   return Array.from(m.keys()).sort(function (a, b) {
-    var ai = order.indexOf(a), bi = order.indexOf(b);
+    var ai = order.indexOf(theme(a)), bi = order.indexOf(theme(b));
     return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || m.get(b) - m.get(a);
   }).map(function (c) { return { name: c, count: m.get(c) }; });
 }
@@ -102,7 +111,7 @@ function sorted(list) {
   var out = list.slice().sort(newest);
   if (state.sort === "newest") return out;
   if (state.sort === "featured") return out.sort(function (a, b) { return Number(b.featured) - Number(a.featured) || newest(a, b); });
-  if (state.filter !== "all" || state.q) return out;
+  if (state.filter !== "all" || state.q || state.tool) return out;
   // Interleave categories so the first view shows the breadth of the library.
   var groups = categories().map(function (c) { return out.filter(function (p) { return p.category === c.name; }); });
   var mixed = [];
@@ -190,9 +199,23 @@ function card(p) {
   var title = highlight(el("span", "pc-title"), p.title);
   body.appendChild(title);
   body.appendChild(highlight(el("span", "pc-desc"), p.description || "点击查看这套资料的详细信息。"));
-  var tagRow = el("span", "pc-tags");
-  tagsOf(p).slice(0, 3).forEach(function (t) { tagRow.appendChild(el("span", "pc-tag", t)); });
-  body.appendChild(tagRow);
+  var tools = toolsOf(p);
+  if (tools.length) {
+    var toolRow = el("span", "pc-tags pg-tools");
+    toolRow.setAttribute("aria-label", "适用工具");
+    var shownTools = tools.slice(0, 4);
+    if (state.tool && !shownTools.some(function (t) { return PG.tagKey(t) === state.tool; })) {
+      var hit = tools.find(function (t) { return PG.tagKey(t) === state.tool; });
+      if (hit) shownTools = [hit].concat(shownTools.slice(0, 3));
+    }
+    shownTools.forEach(function (t) { toolRow.appendChild(el("span", "pg-tool", t)); });
+    if (tools.length > shownTools.length) toolRow.appendChild(el("span", "pc-tool-more", "+" + (tools.length - shownTools.length)));
+    body.appendChild(toolRow);
+  } else {
+    var tagRow = el("span", "pc-tags");
+    tagsOf(p).slice(0, 3).forEach(function (t) { tagRow.appendChild(el("span", "pc-tag", t)); });
+    body.appendChild(tagRow);
+  }
 
   var foot = el("span", "pc-foot");
   foot.appendChild(el("span", "pc-date", str(p.pack_date)));
@@ -254,6 +277,44 @@ function renderFilters() {
   if (feat) frag.appendChild(pill("featured", "", "精选推荐", feat));
   filters.replaceChildren(frag);
 }
+function selectTool(key) {
+  state.tool = state.tool === key ? "" : key;
+  state.expanded = false;
+  if (state.tool) track("filter_catalog_tool", { tool: state.tool });
+  render();
+}
+function renderTools() {
+  if (!toolBar) return;
+  var all = PG ? PG.tagCounts(packs) : [];
+  toolBar.hidden = !all.length;
+  if (!all.length) { toolBar.replaceChildren(); return; }
+  var frag = document.createDocumentFragment();
+  frag.appendChild(el("span", "pg-filter-label", "TOOLS // 适用工具"));
+  var shown = state.toolsOpen ? all : all.filter(function (t, i) { return i < TOOL_LIMIT || t.key === state.tool; });
+  shown.forEach(function (t) {
+    var b = el("button", "pg-tool", t.key);
+    b.type = "button";
+    b.setAttribute("data-tool", t.key);
+    b.setAttribute("aria-pressed", String(state.tool === t.key));
+    b.appendChild(el("i", "", t.count));
+    b.addEventListener("click", function () {
+      var left = toolBar.scrollLeft;
+      selectTool(t.key);
+      toolBar.scrollLeft = left;
+      var next = Array.from(toolBar.children).find(function (x) { return x.getAttribute("data-tool") === t.key; });
+      if (next) next.focus({ preventScroll: true });
+    });
+    frag.appendChild(b);
+  });
+  if (all.length > TOOL_LIMIT) {
+    var toggle = el("button", "pc-tool-toggle", state.toolsOpen ? "收起" : "更多 +" + (all.length - shown.length));
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(state.toolsOpen));
+    toggle.addEventListener("click", function () { state.toolsOpen = !state.toolsOpen; renderTools(); });
+    frag.appendChild(toggle);
+  }
+  toolBar.replaceChildren(frag);
+}
 function renderSpectrum() {
   var box = $("pc-spectrum");
   var frag = document.createDocumentFragment();
@@ -275,9 +336,10 @@ function renderSpectrum() {
 function render() {
   if (!loaded) return;
   var list = results();
-  var filtering = !!state.q || state.filter !== "all";
+  var filtering = !!state.q || state.filter !== "all" || !!state.tool;
   var shown = filtering || state.expanded ? list : list.slice(0, LIMIT);
   renderFilters();
+  renderTools();
   renderSpectrum();
   var frag = document.createDocumentFragment();
   shown.forEach(function (p, i) {
@@ -301,7 +363,7 @@ function render() {
   grid.replaceChildren(frag);
   clear.hidden = !input.value;
   if (filtering) {
-    status.textContent = (state.q ? "搜索 “" + state.q + "” · " : "") + "找到 " + list.length + " 套资料包";
+    status.textContent = (state.q ? "搜索 “" + state.q + "” · " : "") + (state.tool ? "#" + state.tool + " · " : "") + "找到 " + list.length + " 套资料包";
   } else {
     status.textContent = "正在显示 " + shown.length + " / " + packs.length + " 套资料包";
   }
@@ -317,12 +379,13 @@ function setQuery(v) {
   render();
 }
 function resetAll() {
-  state.filter = "all"; state.category = ""; state.expanded = false;
+  state.filter = "all"; state.category = ""; state.tool = ""; state.expanded = false;
   setQuery("");
 }
 
 function closePreview(restore) {
   if (!dialog || !dialog.open) return;
+  if (PG) PG.clear();
   dialog.close();
   document.body.classList.remove("pc-lock");
   current = null;
@@ -356,7 +419,47 @@ function step(delta) {
   fillPreview(next);
   dialog.scrollTop = 0;
 }
+function guideSection(p) {
+  var tools = toolsOf(p), steps = p.usage_steps || [];
+  var prompt = p.is_free && PG ? p.core_prompt : "";
+  if (!tools.length && !steps.length && !prompt) return null;
+  var box = el("section", "pc-guide");
+  if (tools.length) {
+    box.appendChild(el("h4", "", "适用工具 / 环境"));
+    var row = el("div", "pg-tools");
+    tools.forEach(function (t) {
+      var b = el("button", "pg-tool", t);
+      b.type = "button";
+      b.title = "筛选支持 " + t + " 的资料包";
+      b.addEventListener("click", function () {
+        closePreview(false);
+        state.tool = PG.tagKey(t); state.filter = "all"; state.category = "";
+        setQuery("");
+        $("pc-controls").scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+  if (steps.length) {
+    box.appendChild(el("h4", "", "3 步用法"));
+    var ol = el("ol", "pg-steps");
+    steps.forEach(function (s) { ol.appendChild(el("li", "", s)); });
+    box.appendChild(ol);
+  }
+  if (prompt) {
+    var wrap = el("div", "pc-copy-row");
+    var btn = el("button", "pg-copy", "⧉ 一键复制核心 Prompt");
+    btn.type = "button";
+    btn.addEventListener("click", function () { PG.copyPrompt(btn, { text: prompt, hint: p.prompt_hint, id: p.slug, source: "homepage_catalog" }); });
+    wrap.appendChild(btn);
+    if (p.prompt_hint) wrap.appendChild(el("span", "pg-hint", p.prompt_hint));
+    box.appendChild(wrap);
+  }
+  return box;
+}
 function fillPreview(p) {
+  if (PG) PG.clear();
   current = p;
   viewed.add(p.id || p.slug);
   paint(dialog, p.category);
@@ -393,6 +496,8 @@ function fillPreview(p) {
   var tags = el("div", "pc-modal-tags");
   tagsOf(p).forEach(function (t) { tags.appendChild(el("span", "pc-tag", t)); });
   if (tags.childNodes.length) body.appendChild(tags);
+  var guide = guideSection(p);
+  if (guide) body.appendChild(guide);
 
   var facts = el("dl", "pc-facts");
   [["交付形式", p.format || "资料包"], ["资料日期", p.pack_date || "—"], ["领取方式", p.is_free ? "免费体验" : "所有有效会员"]].forEach(function (f) {
@@ -546,7 +651,10 @@ function load() {
         id: str(p.id), slug: str(p.slug), title: str(p.title) || "会员资料包",
         category: str(p.category) || "其他", description: str(p.description), format: str(p.format),
         pack_date: str(p.pack_date), featured: p.featured === true, is_free: p.is_free === true,
-        sort_order: Number(p.sort_order) || 0, updated_at: str(p.updated_at)
+        sort_order: Number(p.sort_order) || 0, updated_at: str(p.updated_at),
+        tool_tags: PG ? PG.list(p.tool_tags) : [], usage_steps: PG ? PG.list(p.usage_steps) : [],
+        core_prompt: p.is_free === true && typeof p.core_prompt === "string" ? p.core_prompt : "",
+        prompt_hint: p.is_free === true ? str(p.prompt_hint) : ""
       };
     });
     loaded = true;
@@ -593,7 +701,7 @@ $("pc-random").addEventListener("click", function () {
 document.addEventListener("click", function (e) {
   var t = e.target.closest && e.target.closest("[data-free-filter]");
   if (!t) return;
-  state.q = ""; input.value = "";
+  state.q = ""; input.value = ""; state.tool = "";
   selectFilter("free");
   root.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
 });

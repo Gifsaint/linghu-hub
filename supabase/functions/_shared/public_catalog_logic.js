@@ -46,7 +46,7 @@ export function catalogSecrets(rows) {
   return [...secrets];
 }
 
-async function containsParent(text) {
+export async function containsParent(text) {
   const candidates = new Set();
   for (const run of text.match(/[A-Za-z0-9_-]{33,}/g) || []) {
     for (let i = 0; i + PARENT_LENGTH <= run.length; i++) candidates.add(run.slice(i, i + PARENT_LENGTH));
@@ -73,4 +73,10 @@ export async function publicCatalogView(row, secrets = []) {
     out[key] = unsafe ? (key === "title" ? "会员资料包" : key === "category" ? "其他" : "") : value;
   }
   return out;
+}
+
+export async function isUnsafePublicText(value, secrets = []) {
+  const text = decode(value);
+  const lower = text.toLowerCase();
+  return LINK.test(text) || secrets.some((s) => lower.includes(s.toLowerCase())) || await containsParent(text);
 }

@@ -10,6 +10,7 @@ var sb = null, session = null, status = null, packs = [], lib = { q: "", cat: "a
 var activationToken = "";
 var STORE_KEY = "linghu-member-packs";
 var TOOLS = "__tools__";
+var PG = window.LinghuPackGuide || null;
 
 function show(view) {
   ["view-preparing", "view-auth", "view-activate", "view-member"].forEach(function (v) { $(v).hidden = v !== view; });
@@ -143,10 +144,17 @@ $("ea-member-content").addEventListener("click", async function (e) {
   } catch (err) { note.textContent = "复制失败，请手动选择文字复制。"; }
 });
 
+function clearGuideDom() {
+  lib.tool = "";
+  var bar = $("lib-tools");
+  if (bar) { bar.innerHTML = ""; bar.hidden = true; }
+  if (PG) PG.clear();
+}
 function clearLibraryDom() {
   libraryGeneration++;
   clearEarlyAccess(); earlyGuides = [];
   packs = []; lib = { q: "", cat: "all" };
+  clearGuideDom();
   $("lib-sections").innerHTML = ""; $("lib-grid").innerHTML = ""; $("lib-pills").innerHTML = ""; $("lib-count").textContent = ""; $("lib-q").value = "";
   $("library").hidden = true;
   $("welcome-title").textContent = "欢迎回来"; $("welcome-sub").textContent = ""; $("welcome-stats").innerHTML = "";
@@ -154,7 +162,7 @@ function clearLibraryDom() {
   try { sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY); } catch (e) {}
 }
 
-function isTool(p) { return p.category === "AI 智能体与工具" || /skill|技能|工具/i.test(p.title || ""); }
+function isTool(p) { return p.category === "AI 智能体与工具" || p.category === "AI 智能體與工具" || /skill|技能|工具/i.test(p.title || ""); }
 function recentPacks() {
   var r = packs.filter(function (p) { return p.recent; });
   // 资讯早餐 first among the new additions, then newest first (server order)
@@ -196,7 +204,7 @@ function renderStatus() {
   $("no-access").hidden = !!s.active;
   if (!s.active) $("no-access-text").textContent = (STATE_TEXT[s.state] || "这个邮箱目前没有有效的会员资格") + "。如果你刚刚购买或续费，请稍后点「刷新」；如有疑问请联系令狐（gifsaint@gmail.com）。";
   $("library").hidden = !s.active;
-  if (!s.active) { packs = []; $("lib-sections").innerHTML = ""; $("lib-pills").innerHTML = ""; clearEarlyAccess(); earlyGuides = []; }
+  if (!s.active) { packs = []; clearGuideDom(); $("lib-sections").innerHTML = ""; $("lib-pills").innerHTML = ""; clearEarlyAccess(); earlyGuides = []; }
   renderWelcome();
 }
 
@@ -232,20 +240,47 @@ function renderPills() {
   if (tools) h += '<button type="button" data-cat="' + TOOLS + '"' + (lib.cat === TOOLS ? ' class="on"' : "") + ">工具与 Skill " + tools + "</button>";
   cats().forEach(function (c) { var n = packs.filter(function (p) { return p.category === c; }).length; h += '<button type="button" data-cat="' + esc(c) + '"' + (lib.cat === c ? ' class="on"' : "") + ">" + esc(c) + " " + n + "</button>"; });
   $("lib-pills").innerHTML = h;
+  renderTools();
+}
+function renderTools() {
+  var bar = $("lib-tools");
+  if (!bar) return;
+  var all = PG ? PG.tagCounts(packs) : [];
+  bar.hidden = !all.length;
+  var left = bar.scrollLeft;
+  var shown = lib.toolsOpen ? all : all.filter(function (t, i) { return i < 10 || t.key === lib.tool; });
+  bar.innerHTML = all.length ? '<span class="pg-filter-label">TOOLS // 适用工具</span>' + shown.map(function (t) {
+    return '<button type="button" class="pg-tool" data-tool="' + esc(t.key) + '" aria-pressed="' + (lib.tool === t.key) + '">' + esc(t.key) + "<i>" + t.count + "</i></button>";
+  }).join("") + (all.length > 10 ? '<button type="button" class="pg-more" data-tools-more aria-expanded="' + !!lib.toolsOpen + '">' + (lib.toolsOpen ? "收起" : "更多 +" + (all.length - shown.length)) + "</button>" : "") : "";
+  bar.scrollLeft = left;
+}
+function guideHtml(p) {
+  if (!PG) return "";
+  var tools = PG.list(p.tool_tags), steps = PG.list(p.usage_steps), h = "";
+  if (tools.length) h += '<div class="pg-tools" aria-label="适用工具">' + tools.map(function (t) { return '<span class="pg-tool">' + esc(t) + "</span>"; }).join("") + "</div>";
+  if (steps.length) h += '<details class="pk-steps"><summary>3 步用法</summary><ol class="pg-steps">' + steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></details>";
+  if (typeof p.core_prompt === "string" && p.core_prompt) {
+    h += '<div class="pk-copy"><button type="button" class="pg-copy" data-copy="' + esc(p.id) + '">⧉ 一键复制核心 Prompt</button>' + (p.prompt_hint ? '<span class="pg-hint">' + esc(p.prompt_hint) + "</span>" : "") + "</div>";
+  }
+  return h;
 }
 
 function card(p, markNew) {
   var acts = "";
   if (p.folder) acts += '<a class="rb pri" href="' + esc(p.folder) + '" target="_blank" rel="noopener noreferrer">打开文件夹</a>';
   if (p.zip) acts += '<a class="rb" href="' + esc(p.zip) + '" target="_blank" rel="noopener noreferrer">下载 ZIP</a>';
-  return '<article class="pk' + (markNew ? " new" : "") + '"><div class="pk-top"><span class="tag">' + esc(p.category) + "</span>" + (markNew ? '<span class="tag new">新上</span>' : "") + (p.featured ? '<span class="tag">精选</span>' : "") + (p.free ? '<span class="tag free">免费体验</span>' : "") + '<span class="tag">' + esc(p.date) + '</span></div><h3>' + esc(p.title) + "</h3><p>" + esc(p.description) + '</p><div class="pk-foot"><span class="fmt">' + esc(p.format) + '</span><div class="acts">' + acts + "</div></div></article>";
+  return '<article class="pk' + (markNew ? " new" : "") + '"><div class="pk-top"><span class="tag">' + esc(p.category) + "</span>" + (markNew ? '<span class="tag new">新上</span>' : "") + (p.featured ? '<span class="tag">精选</span>' : "") + (p.free ? '<span class="tag free">免费体验</span>' : "") + '<span class="tag">' + esc(p.date) + '</span></div><h3>' + esc(p.title) + "</h3><p>" + esc(p.description) + "</p>" + guideHtml(p) + '<div class="pk-foot"><span class="fmt">' + esc(p.format) + '</span><div class="acts">' + acts + "</div></div></article>";
 }
 function section(title, list, opts) {
   opts = opts || {};
   if (!list.length) return "";
   return '<section class="sec' + (opts.isNew ? " new" : "") + '"><div class="sec-h"><h2>' + esc(title) + '</h2><span class="n">' + list.length + " 套</span>" + (opts.desc ? '<span class="d">' + esc(opts.desc) + "</span>" : "") + '</div><div class="grid">' + list.map(function (p) { return card(p, !!p.recent); }).join("") + "</div></section>";
 }
-function matches(p, q) { return !q || (p.title + " " + p.description + " " + p.category).toLowerCase().indexOf(q) >= 0; }
+function matches(p, q) {
+  if (lib.tool && PG && !PG.hasTag(p, lib.tool)) return false;
+  var tools = PG ? PG.list(p.tool_tags) : [];
+  return !q || (p.title + " " + p.description + " " + p.category + " " + tools.join(" ") + " " + tools.map(PG.tagKey).join(" ")).toLowerCase().indexOf(q) >= 0;
+}
 
 function renderPacks() {
   var q = lib.q.toLowerCase();
@@ -259,7 +294,7 @@ function renderPacks() {
   $("lib-count").textContent = "共 " + list.length + " 套" + (list.length !== packs.length ? "（全部 " + packs.length + " 套）" : "");
   if (!list.length) { $("lib-sections").innerHTML = '<div class="grid"><div class="empty">没有找到匹配的资料包</div></div>'; return; }
   var html = "";
-  if (lib.cat === "all" && !q) {
+  if (lib.cat === "all" && !q && !lib.tool) {
     var rec = recentPacks();
     html += section("最新上新", rec, { isNew: true, desc: "最近加入会员资料库的资料包" });
     cats().forEach(function (c) { html += section(c, packs.filter(function (p) { return p.category === c; })); });
@@ -271,7 +306,7 @@ function renderPacks() {
   } else if (lib.cat !== "all") {
     html += section(lib.cat, list);
   } else {
-    html += section("搜索结果", list);
+    html += section(q ? "搜索结果" : "适用 " + lib.tool, list);
   }
   $("lib-sections").innerHTML = html;
 }
@@ -347,6 +382,19 @@ function bind() {
   $("btn-logout").addEventListener("click", logout); $("logout-top").addEventListener("click", logout);
   $("btn-refresh").addEventListener("click", function () { loadStatus(); });
   $("lib-q").addEventListener("input", function (e) { lib.q = e.target.value.trim(); renderPacks(); });
+  if ($("lib-tools")) $("lib-tools").addEventListener("click", function (e) {
+    if (e.target.closest("[data-tools-more]")) { lib.toolsOpen = !lib.toolsOpen; renderTools(); return; }
+    var b = e.target.closest("[data-tool]"); if (!b) return;
+    var k = b.getAttribute("data-tool");
+    lib.tool = lib.tool === k ? "" : k; renderTools(); renderPacks();
+  });
+  $("lib-sections").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]");
+    if (!b || !PG || !session || !status || !status.active) return;
+    var id = b.getAttribute("data-copy");
+    var p = packs.find(function (x) { return String(x.id) === id; });
+    if (p) PG.copyPrompt(b, { text: p.core_prompt, hint: p.prompt_hint, id: p.id, source: "member_area" });
+  });
   $("lib-pills").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (!b) return; lib.cat = b.dataset.cat; renderPills(); renderPacks(); });
 }
 

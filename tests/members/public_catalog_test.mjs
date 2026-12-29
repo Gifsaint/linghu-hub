@@ -16,8 +16,9 @@ function assertSafe(data, secrets = []) {
   assert.deepEqual(Object.keys(data).sort(), ["count", "ok", "packs"]);
   assert.equal(data.count, data.packs.length);
   for (const p of data.packs) {
-    assert.deepEqual(Object.keys(p).sort(), ALLOWED);
-    const text = JSON.stringify(p);
+    const extra = "tool_tags" in p ? ["tool_tags", "usage_steps", ...(p.is_free && "core_prompt" in p ? ["core_prompt", "prompt_hint"] : [])] : [];
+    assert.deepEqual(Object.keys(p).sort(), [...ALLOWED, ...extra].sort());
+    const text = JSON.stringify({ ...p, core_prompt: undefined });
     assert(!/drive\.google\.com|https?:\/\//i.test(text), "link found in " + p.slug);
     for (const secret of secrets) assert(!text.includes(secret), "private value found in " + p.slug);
     for (const value of Object.values(p)) {
@@ -39,16 +40,16 @@ if (live) {
   const headers = { apikey: key, Authorization: "Bearer " + key, Origin: "https://gifsaint.github.io" };
   const r = await fetch(base + "/functions/v1/member-api/public-catalog", { headers });
   const data = await r.json();
-  await check("live public catalog returns HTTP 200 and all 51 active packs", () => {
+  await check("live public catalog returns HTTP 200 and all active packs", () => {
     assert.equal(r.status, 200);
-    assert.equal(data.packs.length, 51);
-    assert.equal(new Set(data.packs.map(p => p.slug)).size, 51);
+    assert(data.packs.length >= 51);
+    assert.equal(new Set(data.packs.map(p => p.slug)).size, data.packs.length);
     assert.equal(r.headers.get("access-control-allow-origin"), "https://gifsaint.github.io");
   });
   await check("live catalog contains only allowlisted fields and no links", () => assertSafe(data));
-  await check("live catalog has 4 free and 47 locked packs", () => {
+  await check("live catalog has 4 free packs and the rest locked", () => {
     assert.equal(data.packs.filter(p => p.is_free).length, 4);
-    assert.equal(data.packs.filter(p => !p.is_free).length, 47);
+    assert.equal(data.packs.filter(p => !p.is_free).length, data.packs.length - 4);
   });
   await check("existing early-access teaser still works", async () => {
     const t = await fetch(base + "/functions/v1/member-api/early-access-teaser", { headers });

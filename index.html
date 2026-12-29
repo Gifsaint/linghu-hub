@@ -382,7 +382,8 @@ body.mm-lock{overflow:hidden}
 @media (max-width:560px){.mb-login,.mm-login{flex-direction:column;align-items:stretch}.mb-login .ml-btn,.mm-login .ml-btn{width:100%}}
 </style>
   <link rel="stylesheet" href="assets/early-access.css?v=1" />
-  <link rel="stylesheet" href="assets/pack-catalog.css?v=1" />
+  <link rel="stylesheet" href="assets/pack-guide.css?v=1" />
+  <link rel="stylesheet" href="assets/pack-catalog.css?v=2" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-15K6QK8C6S"></script>
   <script>
@@ -536,6 +537,7 @@ body.mm-lock{overflow:hidden}
             </button>
           </div>
           <div class="pc-filters" id="pc-filters" role="group" aria-label="资料包分类"></div>
+          <div class="pg-filter" id="pc-tools" role="group" aria-label="按适用工具筛选" hidden></div>
           <div class="pc-status-row">
             <div class="pc-status-left"><span id="pc-status" role="status" aria-live="polite">正在加载资料目录…</span><button type="button" id="pc-reset" hidden>清除筛选</button></div>
             <span class="pc-status-hint">SKILL MATRIX // 点击卡片查看详情</span>
@@ -1069,7 +1071,8 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!back.hidde
 </script>
 <script src="assets/member-config.js?v=4"></script>
 <script src="assets/early-access.js?v=1"></script>
-<script src="assets/pack-catalog.js?v=1"></script>
+<script src="assets/pack-guide.js?v=1"></script>
+<script src="assets/pack-catalog.js?v=2"></script>
 <!-- GA_TRACKING_START -->
 <script>
 /* GA4 custom events: CTA click tracking via one delegated listener (passive, never blocks navigation) */

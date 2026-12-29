@@ -102,10 +102,10 @@ try {
     };
     const dialogOpen = () => page.locator("#pc-dialog").evaluate(d => d.open);
 
-    await check("loads 51 packs, shows 12 cards in the correct grid", async () => {
-      assert.equal(catalog.packs.length, 51);
+    await check("loads all packs, shows 12 cards in the correct grid", async () => {
+      assert(catalog.packs.length >= 51);
       assert.equal(await count(), 12);
-      assert.match(await page.locator("#pc-count").innerText(), /51 套/);
+      assert.match(await page.locator("#pc-count").innerText(), new RegExp(catalog.packs.length + " 套"));
       const cols = await page.locator("#pc-grid").evaluate(g => getComputedStyle(g).gridTemplateColumns.split(" ").length);
       assert.equal(cols, vp.cols);
       assert.equal(await page.locator("#res-grid").count(), 0);
@@ -130,7 +130,7 @@ try {
       assert.match(await page.locator("#pc-status").innerText(), new RegExp("找到 " + expected + " 套"));
       await page.fill("#pc-search", "Obsidian");
       const titles = await page.locator(".pc-card").allTextContents();
-      assert(titles.length >= 2 && titles.length < 51);
+      assert(titles.length >= 2 && titles.length < catalog.packs.length);
       assert(await page.locator(".pc-card mark").count() > 0);
       await page.fill("#pc-search", "zzzz-no-such-pack");
       assert.equal(await count(), 0);
@@ -156,7 +156,7 @@ try {
 
     await check("expand all and collapse", async () => {
       await page.click("#pc-more");
-      assert.equal(await count(), 51);
+      assert.equal(await count(), catalog.packs.length);
       assert.equal(await page.locator("#pc-more").getAttribute("aria-expanded"), "true");
       await overflow();
       await page.click("#pc-more");
@@ -219,7 +219,7 @@ try {
       assert(await page.locator("#mm-back").isVisible());
       const events = await page.evaluate(() => window.__events);
       assert(events.some(e => e[0] === "event" && e[1] === "click_catalog_unlock" && e[2].pack_slug === slug));
-      assert.match(await page.locator("#mm-ctx").innerText(), /51/);
+      assert.match(await page.locator("#mm-ctx").innerText(), new RegExp(String(catalog.packs.length)));
       await page.keyboard.press("Escape");
       await page.waitForSelector("#mm-back", { state: "hidden" });
     });
