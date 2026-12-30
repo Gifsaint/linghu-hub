@@ -119,8 +119,8 @@ try {
     const ids = await page.$$eval("#grid .card a.cover", as => as.map(a => a.href));
     assert.equal(new Set(ids).size, ids.length);
   });
-  await check("order: offer, free pack, early access, packs, plans, tutorials, FAQ", async () => {
-    const ys = await page.evaluate(() => ["free-starter", "early-access", "resources", "membership-plans", "tutorials", "faq"].map(id => document.getElementById(id).getBoundingClientRect().top));
+  await check("order: offer, packs, free pack, early access, plans, tutorials, FAQ", async () => {
+    const ys = await page.evaluate(() => ["resources", "free-starter", "early-access", "membership-plans", "tutorials", "faq"].map(id => document.getElementById(id).getBoundingClientRect().top));
     assert(ys.every((y, i) => !i || y > ys[i - 1]), ys.join());
     assert.match(await page.$eval(".hero-offer", e => e.textContent), /^\d+ 套能直接装进 AI 的工具，4 套免费$/);
   });
@@ -161,9 +161,9 @@ try {
     const x = await open({ width: w, height: w < 600 ? 844 : 800 }, teaser);
     await check(`no sideways scroll at ${w}px`, async () => assert((await overflow(x.page)) <= 0, String(await overflow(x.page))));
     if (w === 390) {
-      const at = await x.page.evaluate(() => Object.fromEntries(["free-starter", "early-access", "resources", "membership-plans", "tutorials", "faq"].map(id => [id, +((document.getElementById(id).getBoundingClientRect().top + scrollY) / 844).toFixed(1)]).concat([["total", +(document.documentElement.scrollHeight / 844).toFixed(1)]])));
+      const at = await x.page.evaluate(() => Object.fromEntries(["resources", "free-starter", "early-access", "membership-plans", "tutorials", "faq"].map(id => [id, +((document.getElementById(id).getBoundingClientRect().top + scrollY) / 844).toFixed(1)]).concat([["total", +(document.documentElement.scrollHeight / 844).toFixed(1)]])));
       console.log("  phone screens from top:", JSON.stringify(at));
-      await check("phone: free pack within 1.2 screens, plans within 7", () => assert(at["free-starter"] <= 1.2 && at["membership-plans"] <= 7));
+      await check("phone: pack catalog within 1.2 screens, plans within 7", () => assert(at["resources"] <= 1.2 && at["membership-plans"] <= 7));
       if (SHOTS) {
         await x.page.screenshot({ path: path.join(SHOTS, "phone-top.png") });
         for (const id of ["early-access", "membership-plans", "faq"]) {
