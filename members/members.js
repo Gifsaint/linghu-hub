@@ -350,6 +350,31 @@ function bind() {
     b.addEventListener("click", function () { var i = $(b.dataset.toggle); var showPw = i.type === "password"; i.type = showPw ? "text" : "password"; b.textContent = showPw ? "隐藏" : "显示"; });
   });
 
+  // Shown only while the backend offers it; without it the page works exactly as before.
+  api("login_config").then(function (r) { $("self-act").hidden = !(r.status === 200 && r.data.self_activation === true); }).catch(function () {});
+  $("btn-self").addEventListener("click", function () {
+    var f = $("form-self"); f.hidden = !f.hidden;
+    $("btn-self").setAttribute("aria-expanded", String(!f.hidden));
+    if (!f.hidden) { if (!$("sa-email").value) $("sa-email").value = $("lg-email").value; $("sa-email").focus(); }
+  });
+  $("form-self").addEventListener("submit", async function (e) {
+    e.preventDefault(); var f = e.target;
+    if ($("sa-pass").value.length < 8) return msg("auth-msg", "密码至少 8 位。", "err");
+    busy(f, true); msg("auth-msg", "正在向 Gumroad 核实…");
+    var r;
+    try { r = await api("self_activate", { email: $("sa-email").value.trim(), license_key: $("sa-key").value.trim(), password: $("sa-pass").value }); }
+    catch (err) { busy(f, false); msg("auth-msg", "网络出错，请稍后再试。", "err"); return; }
+    busy(f, false);
+    if (r.status === 200 && r.data.ok) {
+      $("sa-pass").value = ""; $("sa-key").value = "";
+      if (r.data.session && (await setSessionFrom(r.data.session))) { msg("auth-msg", ""); return; }
+      msg("auth-msg", r.data.message || "密码已设置，请用购买邮箱和密码登录。", "ok");
+    } else {
+      msg("auth-msg", r.data.message || "开通失败，请稍后再试。", r.status === 409 ? "info" : "err");
+      if (r.status === 409) $("lg-email").value = $("sa-email").value.trim();
+    }
+  });
+
   $("form-activate").addEventListener("submit", async function (e) {
     e.preventDefault(); var f = e.target;
     var p1 = $("ac-pass").value, p2 = $("ac-pass2").value;

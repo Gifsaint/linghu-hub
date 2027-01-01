@@ -24,11 +24,14 @@
 //   MEMBER_SITE_URL        default https://gifsaint.github.io/linghu-hub/members/
 //   ALLOWED_ORIGINS        default https://gifsaint.github.io
 //   RECHECK_HOURS          default 6
+//   SELF_ACTIVATION_ENABLED  "true" lets a buyer set the first password with purchase email + Gumroad license key
+//                            (docs/SELF_ACTIVATION.md). Off by default; also needs both product ids in member_settings.
 //   GUMROAD_API_BASE, RESEND_API_BASE   for local tests only
 // Provided by Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEYS, SUPABASE_ANON_KEY
 
 import {
   normalizeEmail, maskEmail, packView, sortPacksNewestFirst,
+  normalizeLicenseKey, looksLikeLicenseKey, evaluateLicense, pickBest,
 } from "../_shared/membership_logic.js";
 import {
   EARLY_MEMBER_FIELDS, earlyTeaserView, earlyMemberView,
@@ -88,7 +91,8 @@ async function db(path: string, init: RequestInit = {}) {
   const text = await r.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!r.ok) throw new Error("db " + r.status + " " + (typeof data === "string" ? data : JSON.stringify(data)));
+  // Errors end up in the function log. Postgres "details" can quote a whole row (email, license key), so only code + message.
+  if (!r.ok) throw new Error("db " + r.status + " " + (data && typeof data === "object" ? [data.code, data.message].filter(Boolean).join(" ") : ""));
   return data;
 }
 const svcHeaders = () => ({ apikey: SERVICE, Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" });
@@ -120,7 +124,7 @@ async function emailHash(email: string) {
 // ---------- rate limits (member_attempts; keys are hashes, no plain emails stored) ----------
 async function countAttempts(key: string, kinds: string[], sinceMs: number) {
   const since = new Date(Date.now() - sinceMs).toISOString();
-  const rows = await db("member_attempts?ip_hash=eq." + encodeURIComponent(key) + "&kind=in.(" + kinds.join(",") + ")&created_at=gte." + since + "&select=id,created_at&order=created_at.desc");
+  const rows = await db("member_attempts?ip_hash=eq." + encodeURIComponent(key) + "&kind=in.(" + kinds.join(",") + ")&created_at=gte." + since + "&select=id,ok,created_at&order=created_at.desc");
   return rows as any[];
 }
 async function logAttempt(key: string, kind: string, ok: boolean, userId: string | null = null) {
@@ -183,6 +187,49 @@ async function checkEmailWithGumroad(email: string) {
   return { ...best, purchases: results.length };
 }
 
+// ---------- Gumroad license keys (self-service first login) ----------
+async function licenseProducts() {
+  const rows = await db("member_settings?key=in.(gumroad_product_id_membership,gumroad_product_id_lifetime)&select=key,value");
+  const value = (k: string) => String((rows as any[]).find((r) => r.key === k)?.value || "").trim();
+  const membership = value("gumroad_product_id_membership"), lifetime = value("gumroad_product_id_lifetime");
+  return membership && lifetime ? [["membership", membership], ["lifetime", lifetime]] : [];
+}
+async function verifyLicense(productKey: string, productId: string, key: string): Promise<any> {
+  try {
+    const r = await fetch(GUMROAD + "/v2/licenses/verify", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ product_id: productId, license_key: key, increment_uses_count: "false" }),
+      signal: AbortSignal.timeout(10e3), // a hanging Gumroad must not hang the member's library
+    });
+    // Only 200 and 404 are answers about the key. An outage must never read as "no such key" and close a member's access.
+    if (r.status !== 200 && r.status !== 404) { await r.body?.cancel(); throw new Error("gumroad_http_" + r.status); }
+    return { ...evaluateLicense(productKey, r.status, await r.json().catch(() => null)), productKey };
+  } catch { return { active: false, state: "error", reason: "gumroad_unreachable", productKey }; }
+}
+const selfActivationEnabled = () => env("SELF_ACTIVATION_ENABLED").trim() === "true";
+async function selfActivationReady() {
+  if (!selfActivationEnabled()) return false;
+  try { return (await licenseProducts()).length > 0; } catch (e) { console.error("member_settings lookup failed", (e as Error).message); return false; }
+}
+/** Status of a member who activated with a license key. Null: no key on file. Throws if Gumroad cannot be reached. */
+async function checkLicensesOfUser(userId: string, email: string) {
+  const saved = await db("member_licenses?user_id=eq." + userId + "&select=license_key,product_key");
+  if (!Array.isArray(saved) || !saved.length) return null;
+  const ids = new Map((await licenseProducts()) as [string, string][]);
+  const results: any[] = await Promise.all(saved.map(async (l: any) => {
+    const id = ids.get(l.product_key);
+    if (!id) return { active: false, state: "error", reason: "product_id_missing" };
+    const res = await verifyLicense(l.product_key, id, l.license_key);
+    return res.active && res.purchaseEmail !== email ? { ...res, active: false, state: "revoked", reason: "purchase_email_changed" } : res;
+  }));
+  const active = results.filter((x) => x.active);
+  if (active.length) return active.find((x) => x.productKey === "lifetime") || active[0];
+  // With several keys on file, an old ended one says nothing while another could not be checked.
+  const failed = results.find((x) => x.state === "error");
+  if (failed) throw new Error(failed.reason);
+  return pickBest(results);
+}
+
 // ---------- stored status ----------
 async function loadRow(email: string) {
   const rows = await db("member_email_status?email=eq." + encodeURIComponent(email) + "&select=*");
@@ -230,12 +277,14 @@ async function currentAccess(user: any) {
     }
   }
   let d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
-  if (d.needsRecheck && gumroadToken() && override !== "block") {
+  if (d.needsRecheck && override !== "block") {
     try {
-      const res = await checkEmailWithGumroad(email);
-      await saveRow(email, res, { user_id: user.id });
-      row = await loadRow(email);
-      d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
+      const res = gumroadToken() ? await checkEmailWithGumroad(email) : await checkLicensesOfUser(user.id, email);
+      if (res) {
+        await saveRow(email, res, { user_id: user.id });
+        row = await loadRow(email);
+        d = decideEmailAccess(row, override, Date.now(), RECHECK_MS, GRACE_MS);
+      }
     } catch (e) {
       console.error("gumroad recheck failed", (e as Error).message);
       // keep last known status; decideEmailAccess closes access after the grace window
@@ -507,8 +556,86 @@ async function emailIsMember(email: string, userId: string | null) {
       console.error("gumroad check failed during activation", (e as Error).message);
       if (row && row.active) return true;
     }
+  } else if (userId) {
+    // Activated with a license key earlier: a reset link issued by the owner must keep working.
+    try { const res = await checkLicensesOfUser(userId, email); if (res) await saveRow(email, res, { user_id: userId }); return !!res?.active; } catch (e) {
+      console.error("license check failed during activation", (e as Error).message);
+      return !!(row && row.active);
+    }
   }
   return false;
+}
+
+/** Sets the password through the Auth admin API, then logs in. Session is null if only the login failed. */
+async function setPasswordAndLogin(userId: string, email: string, password: string) {
+  const r = await fetch(SB_URL + "/auth/v1/admin/users/" + userId, { method: "PUT", headers: svcHeaders(), body: JSON.stringify({ password, email_confirm: true }) });
+  if (!r.ok) throw new Error("set_password_failed_" + r.status);
+  return await passwordGrant(email, password);
+}
+/** Once a password is set, older activation links of this email must no longer be able to change it. */
+async function closeOpenLinks(email: string) {
+  await db("member_activation_tokens?email=eq." + encodeURIComponent(email) + "&used_at=is.null&revoked_at=is.null", { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) }).catch(() => {});
+}
+const activated = (req: Request, d: any) => json(req, 200, d ? { ok: true, session: sessionOf(d) } : { ok: true, session: null, message: "密码已设置，请用购买邮箱和密码登录。" });
+
+const WEAK_PASSWORD = { ok: false, error: "weak_password", message: "密码至少 " + PW_MIN + " 位，最多 " + PW_MAX + " 位。" };
+// One answer for every mismatch, so a guess learns nothing about who bought or which part was wrong.
+const NO_MATCH = { ok: false, error: "license_mismatch", message: "购买邮箱和授权码对不上，或者会员资格已经结束。请照 Gumroad 收据核对这两项；还是不行，请联系令狐（gifsaint@gmail.com）。" };
+
+/** First login without a link from the owner: purchase email + Gumroad license key + new password. */
+async function selfActivate(req: Request, body: any, ipKey: string) {
+  if (!(await selfActivationReady())) return json(req, 503, { ok: false, error: "self_activation_off", message: "授权码开通暂时没有开放，请使用令狐发给你的专属激活链接。" });
+  const email = normalizeEmail(body.email);
+  const key = normalizeLicenseKey(body.license_key);
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!looksLikeEmail(email) || !looksLikeLicenseKey(key)) return json(req, 400, { ok: false, error: "bad_input", message: "请输入购买邮箱，以及 Gumroad 收据里的完整授权码。" });
+  if (password.length < PW_MIN || password.length > PW_MAX) return json(req, 400, WEAK_PASSWORD);
+  // per IP and per email: 10 failed tries / hour
+  const emKey = await emailHash(email);
+  for (const k of [ipKey, emKey]) if ((await countAttempts(k, ["self_activate"], 3600e3)).filter((x: any) => !x.ok).length >= 10) return json(req, 429, TOO_MANY);
+  const refuse = async (reason: string) => {
+    console.log("self activation refused:", reason);
+    await logAttempt(ipKey, "self_activate", false);
+    await logAttempt(emKey, "self_activate", false);
+    return json(req, 403, NO_MATCH);
+  };
+  const res: any = pickBest(await Promise.all((await licenseProducts()).map(([p, id]) => verifyLicense(p, id, key))));
+  if (res.state === "error") return json(req, 502, { ok: false, error: "gumroad_unavailable", message: "暂时连不上 Gumroad，没法核实授权码。请过几分钟再试。" });
+  if (!res.active || res.purchaseEmail !== email) return await refuse(res.active ? "email_mismatch" : res.state);
+  const founding = await loadFounding(email);
+  if (founding && !founding.active && !gumroadToken()) return await refuse("founding_closed");
+
+  const state = await db("rpc/member_password_state", { method: "POST", body: JSON.stringify({ p_email: email }) });
+  const known = Array.isArray(state) ? state[0] : null;
+  if (known && (await loadOverride(known.user_id)) === "block") return await refuse("blocked");
+  try {
+    const existing = await findUserByEmail(email);
+    // A key never replaces an existing password: a leaked receipt must not be enough to take over an account.
+    // Exception: an unconfirmed account. Every real member is confirmed; an unconfirmed one was registered by a stranger
+    // through Supabase's public sign-up, its password never worked, and it must not keep the buyer out.
+    const keepPassword = !!known?.has_password && !(existing && !existing.email_confirmed_at);
+    const user = existing || await ensureUser(email);
+    const now = new Date().toISOString();
+    await db("member_licenses?on_conflict=license_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({
+      user_id: user.id, license_key: key, product_key: res.productKey, gumroad_product_id: res.productId, sale_id: res.saleId, purchase_email: email,
+      recurrence: res.recurrence, state: "active", reason: res.reason, access_until: res.accessUntil, purchased_at: res.purchasedAt, verified_at: now, updated_at: now,
+    }) });
+    if (keepPassword) {
+      // Returning member with a new purchase (renewed after expiry, or upgraded to lifetime): the new key counts, the password stays.
+      const best = await checkLicensesOfUser(user.id, email).catch(() => null);
+      await saveRow(email, best?.active ? best : res, { user_id: user.id });
+      await logAttempt(ipKey, "self_activate", true, user.id);
+      return json(req, 409, { ok: false, error: "already_activated", message: "购买已核实。这个邮箱已经设置过密码，请直接用原来的密码登录。忘记密码请联系令狐（gifsaint@gmail.com）。" });
+    }
+    await saveRow(email, res, { user_id: user.id });
+    const d = await setPasswordAndLogin(user.id, email, password);
+    await closeOpenLinks(email);
+    await logAttempt(ipKey, "self_activate", true, user.id);
+    return activated(req, d);
+  } catch (e) {
+    console.error("self activation failed", (e as Error).message);
+    return json(req, 500, { ok: false, error: "activation_failed", message: "开通时出错，请稍后再试一次，或联系令狐（gifsaint@gmail.com）。" });
+  }
 }
 
 async function activate(req: Request, body: any, ipKey: string) {
@@ -517,7 +644,7 @@ async function activate(req: Request, body: any, ipKey: string) {
   const tries = await countAttempts(ipKey, ["activation"], 3600e3);
   if (tries.filter((x: any) => !x.ok).length >= 20) return json(req, 429, TOO_MANY);
   if (!TOKEN_RE.test(token)) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
-  if (password.length < PW_MIN || password.length > PW_MAX) return json(req, 400, { ok: false, error: "weak_password", message: "密码至少 " + PW_MIN + " 位，最多 " + PW_MAX + " 位。" });
+  if (password.length < PW_MIN || password.length > PW_MAX) return json(req, 400, WEAK_PASSWORD);
   const hash = await sha256(token);
   const t = await findActivation(hash);
   if (!t) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
@@ -532,14 +659,11 @@ async function activate(req: Request, body: any, ipKey: string) {
   if (!Array.isArray(consumed) || !consumed.length) { await logAttempt(ipKey, "activation", false); return json(req, 404, BAD_LINK); }
   try {
     const user = existing || await ensureUser(email);
-    const r = await fetch(SB_URL + "/auth/v1/admin/users/" + user.id, { method: "PUT", headers: svcHeaders(), body: JSON.stringify({ password, email_confirm: true }) });
-    if (!r.ok) throw new Error("set_password_failed_" + r.status);
+    const d = await setPasswordAndLogin(user.id, email, password);
     // a reset link also closes any other open links for this email
-    await db("member_activation_tokens?email=eq." + encodeURIComponent(email) + "&used_at=is.null&revoked_at=is.null", { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) }).catch(() => {});
-    const d = await passwordGrant(email, password);
+    await closeOpenLinks(email);
     await logAttempt(ipKey, "activation", true, user.id);
-    if (!d) return json(req, 200, { ok: true, session: null, message: "密码已设置，请用购买邮箱和密码登录。" });
-    return json(req, 200, { ok: true, session: sessionOf(d) });
+    return activated(req, d);
   } catch (e) {
     console.error("activation failed", (e as Error).message);
     return json(req, 500, { ok: false, error: "activation_failed", message: "设置密码时出错，这个链接可能已经失效，请联系令狐重新获取。" });
@@ -618,8 +742,9 @@ Deno.serve(async (req) => {
   try {
     if (action === "early_access_teaser") return await earlyAccessTeaser(req);
     if (action === "public_catalog") return await publicCatalog(req);
-    if (action === "login_config") return json(req, 200, { ok: true, ready: true, mode: "password", email_code_login: EMAIL_LOGIN_ENABLED() && loginConfigured() });
+    if (action === "login_config") return json(req, 200, { ok: true, ready: true, mode: "password", email_code_login: EMAIL_LOGIN_ENABLED() && loginConfigured(), self_activation: await selfActivationReady() });
     if (action === "password_login") return await passwordLogin(req, body, ipKey);
+    if (action === "self_activate") return await selfActivate(req, body, ipKey);
     if (action === "activation_info") return await activationInfo(req, body, ipKey);
     if (action === "activation_set_password") return await activate(req, body, ipKey);
     // Old email-code login stays in the code but is disabled unless EMAIL_CODE_LOGIN_ENABLED=true.

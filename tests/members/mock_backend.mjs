@@ -9,6 +9,8 @@ export function startMock({ port = 0 } = {}) {
     licenses: [], packs: [], overrides: [], attempts: [],
     gumroad: {},        // key -> {product, status, body}
     gumroadDown: false,
+    gumroadDownKeys: [], // keys whose verification fails with 503
+    confirmEmail: false, // true: public sign-ups stay unconfirmed and get no session (Supabase "Confirm email" on)
     settings: [
       { key: "gumroad_product_id_membership", value: "" },
       { key: "gumroad_product_id_lifetime", value: "" },
@@ -75,6 +77,7 @@ export function startMock({ port = 0 } = {}) {
       if (state.gumroadDown) return send(res, 503, { success: false });
       const f = new URLSearchParams(raw);
       const key = f.get("license_key");
+      if (state.gumroadDownKeys.includes(key)) return send(res, 503, { success: false });
       const prod = f.get("product_id") || f.get("product_permalink");
       const g = state.gumroad[key];
       if (!g || g.product !== prod) return send(res, 404, { success: false, message: "That license does not exist for the provided product." });
@@ -129,8 +132,9 @@ export function startMock({ port = 0 } = {}) {
       const email = String(b.email || "").toLowerCase();
       if (state.users.some((x) => x.email === email)) return send(res, 422, { code: 422, msg: "User already registered", error_code: "user_already_exists" });
       if (String(b.password || "").length < 6) return send(res, 422, { msg: "Password should be at least 6 characters." });
-      const user = { id: uuid(), email, password: b.password };
+      const user = { id: uuid(), email, password: b.password, confirmed: !state.confirmEmail };
       state.users.push(user);
+      if (state.confirmEmail) return send(res, 200, { id: user.id, email, aud: "authenticated", role: "authenticated" });
       const tok = mkTok(user.id); state.tokens[tok] = user.id;
       return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email, aud: "authenticated", role: "authenticated", identities: [{ id: user.id }] } });
     }
@@ -145,6 +149,7 @@ export function startMock({ port = 0 } = {}) {
       }
       const user = state.users.find((x) => x.email === String(b.email || "").toLowerCase() && x.password === b.password);
       if (!user) return send(res, 400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      if (user.confirmed === false) return send(res, 400, { code: 400, error_code: "email_not_confirmed", msg: "Email not confirmed" });
       const tok = mkTok(user.id); state.tokens[tok] = user.id;
       return send(res, 200, { access_token: tok, token_type: "bearer", expires_in: 3600, refresh_token: "r-" + user.id, user: { id: user.id, email: user.email, aud: "authenticated", role: "authenticated" } });
     }
@@ -163,14 +168,14 @@ export function startMock({ port = 0 } = {}) {
     if (path === "/auth/v1/admin/users" && req.method === "GET") {
       if (req.headers.apikey !== "service") return send(res, 401, {});
       const per = Number(u.searchParams.get("per_page") || 50), page = Number(u.searchParams.get("page") || 1);
-      return send(res, 200, { users: state.users.slice((page - 1) * per, page * per).map((x) => ({ id: x.id, email: x.email })) });
+      return send(res, 200, { users: state.users.slice((page - 1) * per, page * per).map((x) => ({ id: x.id, email: x.email, email_confirmed_at: x.confirmed === false ? null : "2026-12-25T00:00:00Z" })) });
     }
     const adm = path.match(/^\/auth\/v1\/admin\/users\/(.+)$/);
     if (adm && req.method === "PUT") {
       if (req.headers.apikey !== "service") return send(res, 401, {});
       const user = state.users.find((x) => x.id === adm[1]);
       if (!user) return send(res, 404, {});
-      const b = JSON.parse(raw); if (b.password) user.password = b.password;
+      const b = JSON.parse(raw); if (b.password) user.password = b.password; if (b.email_confirm) user.confirmed = true;
       return send(res, 200, { id: user.id, email: user.email });
     }
     if (path === "/auth/v1/admin/users" && req.method === "POST") {
