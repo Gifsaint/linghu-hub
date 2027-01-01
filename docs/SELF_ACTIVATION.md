@@ -9,6 +9,9 @@
 - 向 Gumroad 的公开接口 `/v2/licenses/verify` 核对授权码，不增加使用次数，也不需要 `GUMROAD_ACCESS_TOKEN`。
 - 授权码有效、购买邮箱一致，才能设置密码。退款、拒付、争议中、已到期的都不行；已取消但付费期没结束的可以。
 - 邮箱已经设置过密码时，授权码不能覆盖旧密码。忘记密码仍由令狐发重置链接。
+- 老会员到期后重新购买，或升级为终身：用新的授权码在同一处提交，会员资格会更新，密码不变，页面提示用原来的密码登录。
+- 有多个授权码时，任何一个有效就算有效；其中一个暂时核对不了，不会因为另一个旧的已到期就关闭。
+- 开通成功后，这个邮箱还没用过的激活链接全部失效。
 - 令狐停用或封锁的会员不能用授权码重新开通。
 - 同一网络地址或同一邮箱，每小时最多失败 10 次。所有不匹配都返回同一句话，不透露谁买过。
 - 开通后每 6 小时在会员访问时重新核对。Gumroad 暂时连不上时保留原状态，最多 72 小时。
@@ -17,13 +20,14 @@
 
 ## 上线步骤（顺序不能换）
 
-1. **Gumroad**：在 `rsidll` 和 `xaeolo` 两个商品的 Content 页插入 License key。编辑时能看到各自的 product_id。旧买家也会得到授权码。
-2. **Supabase SQL Editor**：把两个 product_id 写入 `member_settings`（语句见 `MEMBER_AREA_SETUP.md` 第 6 步），并确认 `member_licenses` 表存在。
-3. **先部署后端**：部署新版 `member-api`（连同 `_shared/`），先不加开关。用现在的线上页面检查登录、激活链接、资料库都正常。出问题就回滚到上一版本。
-4. **再合并前端**。此时页面看不到新入口。
-5. **打开开关**：在 Edge Functions → Secrets 添加 `SELF_ACTIVATION_ENABLED` = `true`。登录页会出现新入口。
-6. **真实试一次**：用一笔测试购买走完整个流程，用完删除测试会员。
-7. 确认可用后，再把首页的付款说明改成「付款后用授权码马上开通」。
+1. **Supabase Auth 设置**：Authentication → Sign In / Providers，关闭「Allow new users to sign up」，并确认「Confirm email」是开启的。会员账号只由后端建立，不受影响。
+2. **部署后端**：先下载线上现有的 `member-api` 源码存一份，和 `main` 对一下，再部署新版 `member-api`（连同 `_shared/`），先不加开关，Verify JWT 保持现在的设置（开启）。用现在的线上页面检查登录、激活链接、资料库都正常。出问题就把存下来的旧源码重新部署。
+3. **Gumroad**：在 `rsidll` 和 `xaeolo` 两个商品的 Content 页插入 License key。编辑时能看到各自的 product_id。旧买家也会得到授权码。商品有多个版本或等级时，每个版本都要插入。
+4. **Supabase SQL Editor**：把两个 product_id 写入 `member_settings`（语句见 `MEMBER_AREA_SETUP.md` 第 6 步），并确认 `member_licenses` 表存在。
+5. **合并前端**。此时页面看不到新入口。
+6. **打开开关**：在 Edge Functions → Secrets 添加 `SELF_ACTIVATION_ENABLED` = `true`。登录页会出现新入口。
+7. **真实试一次**：令狐登录自己的 Gumroad 账号购买自己的商品（测试购买，不扣款），用得到的授权码走完整个流程，用完删除测试会员。
+8. 确认可用后，再把首页的付款说明改成「付款后用授权码马上开通」。
 
 关闭：删除 `SELF_ACTIVATION_ENABLED`，入口立即消失。已经开通的会员继续用邮箱和密码登录。
 

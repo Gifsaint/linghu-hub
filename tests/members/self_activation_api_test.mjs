@@ -67,7 +67,31 @@ r = await go("new@example.com", lic(2013, "PID_L", "new@example.com")); ok(r.sta
 S.gumroadDown = false; S.gumroad[month].body.purchase.refunded = true;
 r = await call({ action: "library" }, tok); ok(r.status === 403 && !r.data.packs, "refunded later: access closes at the next check", String(r.status));
 
+console.log("returning members");
+S.gumroad[month].body.purchase = { ...S.gumroad[month].body.purchase, refunded: false, subscription_ended_at: at(-1) };
+row().verified_at = at(-7);
+r = await call({ action: "library" }, tok); ok(r.status === 403, "membership ran out: library closed");
+const again = lic(2020, "PID_L", "month@example.com");
+r = await go("month@example.com", again, "some other pass 3"); ok(r.status === 409 && r.data.message.includes("购买已核实"), "bought again: told to use the existing password");
+r = await call({ action: "password_login", email: "month@example.com", password: "some other pass 3" }); ok(r.status === 401, "the password typed there is not taken over");
+r = await call({ action: "library" }, tok); ok(r.status === 200 && r.data.plan === "lifetime", "the new purchase opens the library again", JSON.stringify(r).slice(0, 200));
+row().verified_at = at(-7); S.gumroadDownKeys = [again];
+r = await call({ action: "library" }, tok); ok(r.status === 200, "new key cannot be checked for a moment: the old ended key does not close access");
+S.gumroadDownKeys = []; S.gumroad[again].body.purchase.refunded = true;
+r = await call({ action: "library" }, tok); ok(r.status === 403, "new purchase refunded too: closed");
+
+console.log("strangers and open links");
+S.confirmEmail = true;
+const reg = await fetch(base + "/auth/v1/signup", { method: "POST", body: JSON.stringify({ email: "victim@example.com", password: "stranger pass 1" }) });
+ok(reg.status === 200, "a stranger registers the buyer's email through the public sign-up (unconfirmed)");
+S.activation.push({ token_hash: "a".repeat(64), email: "victim@example.com", purpose: "activate", expires_at: at(99), used_at: null, revoked_at: null });
+r = await go("victim@example.com", lic(2021, "PID_L", "victim@example.com"), "buyer pass 12"); ok(r.status === 200 && r.data.session, "the buyer can still activate", JSON.stringify(r));
+r = await call({ action: "password_login", email: "victim@example.com", password: "stranger pass 1" }); ok(r.status === 401, "the stranger's password does not work");
+ok(!!S.activation.at(-1).revoked_at, "an activation link still open for this email is closed");
+
 console.log("limits");
+for (let i = 0; i < 11; i++) r = await go("life@example.com", life, undefined, "10.200.0.2");
+r = await go("shared@example.com", lic(2022, "PID_L", "shared@example.com"), undefined, "10.200.0.2"); ok(r.status === 200, "successful tries from a shared address do not use up the limit");
 for (let i = 0; i < 10; i++) r = await go("guess" + i + "@example.com", KEY(3000 + i), undefined, "10.200.0.1");
 r = await go("new@example.com", KEY(2013), undefined, "10.200.0.1"); ok(r.status === 429, "10 failed tries from one address: stopped for an hour");
 r = await go("new@example.com", KEY(2013)); ok(r.status === 200, "other buyers are not affected");

@@ -370,7 +370,7 @@ function bind() {
       if (r.data.session && (await setSessionFrom(r.data.session))) { msg("auth-msg", ""); return; }
       msg("auth-msg", r.data.message || "密码已设置，请用购买邮箱和密码登录。", "ok");
     } else {
-      msg("auth-msg", r.data.message || "开通失败，请稍后再试。", "err");
+      msg("auth-msg", r.data.message || "开通失败，请稍后再试。", r.status === 409 ? "info" : "err");
       if (r.status === 409) $("lg-email").value = $("sa-email").value.trim();
     }
   });

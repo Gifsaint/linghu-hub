@@ -91,7 +91,8 @@ async function db(path: string, init: RequestInit = {}) {
   const text = await r.text();
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  if (!r.ok) throw new Error("db " + r.status + " " + (typeof data === "string" ? data : JSON.stringify(data)));
+  // Errors end up in the function log. Postgres "details" can quote a whole row (email, license key), so only code + message.
+  if (!r.ok) throw new Error("db " + r.status + " " + (data && typeof data === "object" ? [data.code, data.message].filter(Boolean).join(" ") : ""));
   return data;
 }
 const svcHeaders = () => ({ apikey: SERVICE, Authorization: "Bearer " + SERVICE, "Content-Type": "application/json" });
@@ -123,7 +124,7 @@ async function emailHash(email: string) {
 // ---------- rate limits (member_attempts; keys are hashes, no plain emails stored) ----------
 async function countAttempts(key: string, kinds: string[], sinceMs: number) {
   const since = new Date(Date.now() - sinceMs).toISOString();
-  const rows = await db("member_attempts?ip_hash=eq." + encodeURIComponent(key) + "&kind=in.(" + kinds.join(",") + ")&created_at=gte." + since + "&select=id,created_at&order=created_at.desc");
+  const rows = await db("member_attempts?ip_hash=eq." + encodeURIComponent(key) + "&kind=in.(" + kinds.join(",") + ")&created_at=gte." + since + "&select=id,ok,created_at&order=created_at.desc");
   return rows as any[];
 }
 async function logAttempt(key: string, kind: string, ok: boolean, userId: string | null = null) {
@@ -198,6 +199,7 @@ async function verifyLicense(productKey: string, productId: string, key: string)
     const r = await fetch(GUMROAD + "/v2/licenses/verify", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ product_id: productId, license_key: key, increment_uses_count: "false" }),
+      signal: AbortSignal.timeout(10e3), // a hanging Gumroad must not hang the member's library
     });
     // Only 200 and 404 are answers about the key. An outage must never read as "no such key" and close a member's access.
     if (r.status !== 200 && r.status !== 404) { await r.body?.cancel(); throw new Error("gumroad_http_" + r.status); }
@@ -214,14 +216,18 @@ async function checkLicensesOfUser(userId: string, email: string) {
   const saved = await db("member_licenses?user_id=eq." + userId + "&select=license_key,product_key");
   if (!Array.isArray(saved) || !saved.length) return null;
   const ids = new Map((await licenseProducts()) as [string, string][]);
-  const best: any = pickBest(await Promise.all(saved.map(async (l: any) => {
+  const results: any[] = await Promise.all(saved.map(async (l: any) => {
     const id = ids.get(l.product_key);
     if (!id) return { active: false, state: "error", reason: "product_id_missing" };
     const res = await verifyLicense(l.product_key, id, l.license_key);
     return res.active && res.purchaseEmail !== email ? { ...res, active: false, state: "revoked", reason: "purchase_email_changed" } : res;
-  })));
-  if (best.state === "error") throw new Error(best.reason);
-  return best;
+  }));
+  const active = results.filter((x) => x.active);
+  if (active.length) return active.find((x) => x.productKey === "lifetime") || active[0];
+  // With several keys on file, an old ended one says nothing while another could not be checked.
+  const failed = results.find((x) => x.state === "error");
+  if (failed) throw new Error(failed.reason);
+  return pickBest(results);
 }
 
 // ---------- stored status ----------
@@ -566,6 +572,10 @@ async function setPasswordAndLogin(userId: string, email: string, password: stri
   if (!r.ok) throw new Error("set_password_failed_" + r.status);
   return await passwordGrant(email, password);
 }
+/** Once a password is set, older activation links of this email must no longer be able to change it. */
+async function closeOpenLinks(email: string) {
+  await db("member_activation_tokens?email=eq." + encodeURIComponent(email) + "&used_at=is.null&revoked_at=is.null", { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) }).catch(() => {});
+}
 const activated = (req: Request, d: any) => json(req, 200, d ? { ok: true, session: sessionOf(d) } : { ok: true, session: null, message: "密码已设置，请用购买邮箱和密码登录。" });
 
 const WEAK_PASSWORD = { ok: false, error: "weak_password", message: "密码至少 " + PW_MIN + " 位，最多 " + PW_MAX + " 位。" };
@@ -598,17 +608,28 @@ async function selfActivate(req: Request, body: any, ipKey: string) {
   const state = await db("rpc/member_password_state", { method: "POST", body: JSON.stringify({ p_email: email }) });
   const known = Array.isArray(state) ? state[0] : null;
   if (known && (await loadOverride(known.user_id)) === "block") return await refuse("blocked");
-  // A key never replaces an existing password: a leaked receipt must not be enough to take over an account.
-  if (known?.has_password) return json(req, 409, { ok: false, error: "already_activated", message: "这个邮箱已经设置过密码，请直接登录。忘记密码请联系令狐（gifsaint@gmail.com）。" });
   try {
-    const user = await ensureUser(email);
+    const existing = await findUserByEmail(email);
+    // A key never replaces an existing password: a leaked receipt must not be enough to take over an account.
+    // Exception: an unconfirmed account. Every real member is confirmed; an unconfirmed one was registered by a stranger
+    // through Supabase's public sign-up, its password never worked, and it must not keep the buyer out.
+    const keepPassword = !!known?.has_password && !(existing && !existing.email_confirmed_at);
+    const user = existing || await ensureUser(email);
     const now = new Date().toISOString();
     await db("member_licenses?on_conflict=license_key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({
       user_id: user.id, license_key: key, product_key: res.productKey, gumroad_product_id: res.productId, sale_id: res.saleId, purchase_email: email,
       recurrence: res.recurrence, state: "active", reason: res.reason, access_until: res.accessUntil, purchased_at: res.purchasedAt, verified_at: now, updated_at: now,
     }) });
+    if (keepPassword) {
+      // Returning member with a new purchase (renewed after expiry, or upgraded to lifetime): the new key counts, the password stays.
+      const best = await checkLicensesOfUser(user.id, email).catch(() => null);
+      await saveRow(email, best?.active ? best : res, { user_id: user.id });
+      await logAttempt(ipKey, "self_activate", true, user.id);
+      return json(req, 409, { ok: false, error: "already_activated", message: "购买已核实。这个邮箱已经设置过密码，请直接用原来的密码登录。忘记密码请联系令狐（gifsaint@gmail.com）。" });
+    }
     await saveRow(email, res, { user_id: user.id });
     const d = await setPasswordAndLogin(user.id, email, password);
+    await closeOpenLinks(email);
     await logAttempt(ipKey, "self_activate", true, user.id);
     return activated(req, d);
   } catch (e) {
@@ -640,7 +661,7 @@ async function activate(req: Request, body: any, ipKey: string) {
     const user = existing || await ensureUser(email);
     const d = await setPasswordAndLogin(user.id, email, password);
     // a reset link also closes any other open links for this email
-    await db("member_activation_tokens?email=eq." + encodeURIComponent(email) + "&used_at=is.null&revoked_at=is.null", { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) }).catch(() => {});
+    await closeOpenLinks(email);
     await logAttempt(ipKey, "activation", true, user.id);
     return activated(req, d);
   } catch (e) {
