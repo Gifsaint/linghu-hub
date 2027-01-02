@@ -84,6 +84,7 @@ const unknown = await call({ action: "password_login", email: "nobody@example.co
 const notset = await call({ action: "password_login", email: "second@example.com", password: "wrong password" });
 ok(wrong.status === 401 && unknown.status === 401 && notset.status === 401, "wrong password / unknown email / not activated -> 401");
 ok(JSON.stringify(wrong.data) === JSON.stringify(unknown.data) && JSON.stringify(wrong.data) === JSON.stringify(notset.data), "same error for unknown email, wrong password and not-yet-activated");
+ok(/授权码/.test(wrong.data.message) && /激活链接/.test(wrong.data.message), "the message points first-time members to the license key, and to their link");
 r = await call({ action: "password_login", email: "founder@example.com" });
 ok(r.status === 400, "email without password -> 400");
 

@@ -486,7 +486,7 @@ async function verifyCode(req: Request, body: any, ipKey: string) {
 // (scripts/members/member_admin.mjs). Only the SHA-256 of the token is stored in member_activation_tokens.
 const EMAIL_LOGIN_ENABLED = () => env("EMAIL_CODE_LOGIN_ENABLED").trim() === "true";
 const PW_MIN = 8, PW_MAX = 72;
-const BAD_LOGIN = { ok: false, error: "bad_credentials", message: "邮箱或密码不正确。如果还没有设置过密码，请使用令狐发给你的专属激活链接；忘记密码请联系令狐。" };
+const BAD_LOGIN = { ok: false, error: "bad_credentials", message: "邮箱或密码不正确。如果还没有设置过密码，请先用授权码开通，也可以打开令狐发给你的专属激活链接；忘记密码请联系令狐。" };
 const BAD_LINK = { ok: false, error: "bad_link", message: "这个激活链接无效、已使用或已过期。请联系令狐（gifsaint@gmail.com）重新获取。" };
 const TOO_MANY = { ok: false, error: "rate_limited", message: "尝试次数过多，请稍后再试。" };
 
