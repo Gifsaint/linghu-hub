@@ -322,7 +322,7 @@ async function onSession(s) {
   lastUid = uid;
   session = s;
   if (activationToken) return; // activation page takes priority over an existing session
-  if (!s) { status = null; clearLibraryDom(); show("view-auth"); return; }
+  if (!s) { status = null; clearLibraryDom(); show("view-auth"); openSelfFromLink(); return; }
   show("view-member");
   await loadStatus();
 }
@@ -330,6 +330,20 @@ async function onSession(s) {
 async function setSessionFrom(s) {
   var res = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
   return !res.error;
+}
+
+// members/#license (the button on the Gumroad content page) opens the license key form right away.
+var selfOffered = false, selfLinkDone = false;
+function toggleSelf(open) {
+  $("form-self").hidden = !open;
+  $("btn-self").setAttribute("aria-expanded", String(open));
+  if (open && !$("sa-email").value) $("sa-email").value = $("lg-email").value;
+}
+function openSelfFromLink() {
+  if (selfLinkDone || !selfOffered || location.hash !== "#license" || $("view-auth").hidden) return;
+  selfLinkDone = true;
+  toggleSelf(true);
+  $("self-act").scrollIntoView({ block: "start" });
 }
 
 function bind() {
@@ -351,11 +365,15 @@ function bind() {
   });
 
   // Shown only while the backend offers it; without it the page works exactly as before.
-  api("login_config").then(function (r) { $("self-act").hidden = !(r.status === 200 && r.data.self_activation === true); }).catch(function () {});
+  api("login_config").then(function (r) {
+    selfOffered = r.status === 200 && r.data.self_activation === true;
+    $("self-act").hidden = !selfOffered;
+    openSelfFromLink();
+  }).catch(function () {});
   $("btn-self").addEventListener("click", function () {
-    var f = $("form-self"); f.hidden = !f.hidden;
-    $("btn-self").setAttribute("aria-expanded", String(!f.hidden));
-    if (!f.hidden) { if (!$("sa-email").value) $("sa-email").value = $("lg-email").value; $("sa-email").focus(); }
+    var open = $("form-self").hidden;
+    toggleSelf(open);
+    if (open) $("sa-email").focus();
   });
   $("form-self").addEventListener("submit", async function (e) {
     e.preventDefault(); var f = e.target;
@@ -456,7 +474,10 @@ async function init() {
   sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   bind();
   sb.auth.onAuthStateChange(function (_evt, s) { setTimeout(function () { onSession(s); }, 0); });
-  window.addEventListener("hashchange", function () { if (/activate=/.test(location.hash)) location.reload(); });
+  window.addEventListener("hashchange", function () {
+    if (/activate=/.test(location.hash)) location.reload();
+    else if (location.hash === "#license") { selfLinkDone = false; openSelfFromLink(); }
+  });
   if (readActivationToken()) { await openActivation(); return; }
   // Old email login links (#login_token=...) are no longer used.
   var oldLink = /login_token=/.test(location.hash || "");
