@@ -25,11 +25,15 @@
 3. **Gumroad**：在 `rsidll` 和 `xaeolo` 两个商品的 Content 页插入 License key。编辑时能看到各自的 product_id。旧买家也会得到授权码。商品有多个版本或等级时，每个版本都要插入。
 4. **Supabase SQL Editor**：把两个 product_id 写入 `member_settings`（语句见 `MEMBER_AREA_SETUP.md` 第 6 步），并确认 `member_licenses` 表存在。
 5. **合并前端**。此时页面看不到新入口。
-6. **打开开关**：在 Edge Functions → Secrets 添加 `SELF_ACTIVATION_ENABLED` = `true`。登录页会出现新入口。
-7. **真实试一次**：令狐登录自己的 Gumroad 账号购买自己的商品（测试购买，不扣款），用得到的授权码走完整个流程，用完删除测试会员。
+6. **打开开关**：开关在 `member_settings` 的 `self_activation_enabled`（迁移 `20270102000100_self_activation_switch.sql`），只有后端能读。在 SQL Editor 执行下面这句，立即生效，登录页会出现新入口，不用重新部署。
+
+   ```sql
+   update public.member_settings set value = 'true' where key = 'self_activation_enabled';
+   ```
+7. **真实试一次**：令狐登录自己的 Gumroad 账号购买自己的商品（付款页如果显示要收钱，先停下核对），用得到的授权码走完整个流程，用完删除测试会员。
 8. 确认可用后，再把首页的付款说明改成「付款后用授权码马上开通」。
 
-关闭：删除 `SELF_ACTIVATION_ENABLED`，入口立即消失。已经开通的会员继续用邮箱和密码登录。
+关闭：把同一句里的 `'true'` 改成 `'false'` 再执行，入口立即消失。已经开通的会员继续用邮箱和密码登录。
 
 ## 测试
 

@@ -25,7 +25,13 @@ console.log("off by default");
 let r = await call({ action: "login_config" });
 ok(r.data.self_activation === false && r.data.ready === true && r.data.mode === "password", "login_config: off, other fields unchanged");
 r = await go("month@example.com", month); ok(r.status === 503 && !S.users.length, "refused while the switch is off");
+S.settings.push({ key: "self_activation_enabled", value: "false" });
+const sw = S.settings.at(-1);
 Deno.env.set("SELF_ACTIVATION_ENABLED", "true");
+S.settings[0].value = "PID_M"; S.settings[1].value = "PID_L";
+r = await call({ action: "login_config" }); ok(r.data.self_activation === false, "'false' is off, and the old environment secret does nothing");
+S.settings[0].value = ""; S.settings[1].value = "";
+sw.value = "true";
 r = await call({ action: "login_config" }); ok(r.data.self_activation === false, "still off while product ids are missing");
 S.settings[0].value = "PID_M";
 r = await go("month@example.com", month); ok(r.status === 503, "still off with only one product id");
@@ -57,10 +63,17 @@ r = await go("closed@example.com", lic(2011, "PID_L", "closed@example.com")); ok
 const bid = mock.uuid(); S.users.push({ id: bid, email: "blocked@example.com", password: null }); S.overrides.push({ user_id: bid, access: "block" });
 r = await go("blocked@example.com", lic(2012, "PID_L", "blocked@example.com")); ok(r.status === 403, "blocked member: refused");
 
+console.log("switch off again");
+sw.value = "false";
+r = await call({ action: "login_config" }); ok(r.data.self_activation === false, "switching off hides the entry at once");
+r = await go("late@example.com", lic(2014, "PID_L", "late@example.com")); ok(r.status === 503 && !S.users.some((u) => u.email === "late@example.com"), "new activations refused");
+r = await call({ action: "password_login", email: "month@example.com", password: "good password 1" }); ok(r.status === 200, "members who already activated still log in");
+
 console.log("later checks");
 const row = () => S.emailStatus.find((x) => x.email === "month@example.com");
 row().verified_at = at(-100);
-r = await call({ action: "library" }, tok); ok(r.status === 200 && Date.parse(row().verified_at) > Date.now() - H, "after 100 h the license is checked again and access stays");
+r = await call({ action: "library" }, tok); ok(r.status === 200 && Date.parse(row().verified_at) > Date.now() - H, "after 100 h the license is checked again and access stays, also while switched off");
+sw.value = "true";
 row().verified_at = at(-7); S.gumroadDown = true;
 r = await call({ action: "library" }, tok); ok(r.status === 200, "Gumroad down for a short time: access stays");
 r = await go("new@example.com", lic(2013, "PID_L", "new@example.com")); ok(r.status === 502, "Gumroad down: activation asks to retry");

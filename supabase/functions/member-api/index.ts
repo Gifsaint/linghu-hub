@@ -24,9 +24,10 @@
 //   MEMBER_SITE_URL        default https://gifsaint.github.io/linghu-hub/members/
 //   ALLOWED_ORIGINS        default https://gifsaint.github.io
 //   RECHECK_HOURS          default 6
-//   SELF_ACTIVATION_ENABLED  "true" lets a buyer set the first password with purchase email + Gumroad license key
-//                            (docs/SELF_ACTIVATION.md). Off by default; also needs both product ids in member_settings.
 //   GUMROAD_API_BASE, RESEND_API_BASE   for local tests only
+// Switch in public.member_settings (not a secret, takes effect at once):
+//   self_activation_enabled  'true' lets a buyer set the first password with purchase email + Gumroad license key
+//                            (docs/SELF_ACTIVATION.md). Off by default; also needs both product ids there.
 // Provided by Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEYS, SUPABASE_ANON_KEY
 
 import {
@@ -188,12 +189,15 @@ async function checkEmailWithGumroad(email: string) {
 }
 
 // ---------- Gumroad license keys (self-service first login) ----------
-async function licenseProducts() {
-  const rows = await db("member_settings?key=in.(gumroad_product_id_membership,gumroad_product_id_lifetime)&select=key,value");
-  const value = (k: string) => String((rows as any[]).find((r) => r.key === k)?.value || "").trim();
+async function memberSettings() {
+  const rows = await db("member_settings?key=in.(gumroad_product_id_membership,gumroad_product_id_lifetime,self_activation_enabled)&select=key,value");
+  return (k: string) => String((rows as any[]).find((r) => r.key === k)?.value || "").trim();
+}
+function productsFrom(value: (k: string) => string) {
   const membership = value("gumroad_product_id_membership"), lifetime = value("gumroad_product_id_lifetime");
   return membership && lifetime ? [["membership", membership], ["lifetime", lifetime]] : [];
 }
+const licenseProducts = async () => productsFrom(await memberSettings());
 async function verifyLicense(productKey: string, productId: string, key: string): Promise<any> {
   try {
     const r = await fetch(GUMROAD + "/v2/licenses/verify", {
@@ -206,10 +210,8 @@ async function verifyLicense(productKey: string, productId: string, key: string)
     return { ...evaluateLicense(productKey, r.status, await r.json().catch(() => null)), productKey };
   } catch { return { active: false, state: "error", reason: "gumroad_unreachable", productKey }; }
 }
-const selfActivationEnabled = () => env("SELF_ACTIVATION_ENABLED").trim() === "true";
 async function selfActivationReady() {
-  if (!selfActivationEnabled()) return false;
-  try { return (await licenseProducts()).length > 0; } catch (e) { console.error("member_settings lookup failed", (e as Error).message); return false; }
+  try { const value = await memberSettings(); return value("self_activation_enabled") === "true" && productsFrom(value).length > 0; } catch (e) { console.error("member_settings lookup failed", (e as Error).message); return false; }
 }
 /** Status of a member who activated with a license key. Null: no key on file. Throws if Gumroad cannot be reached. */
 async function checkLicensesOfUser(userId: string, email: string) {

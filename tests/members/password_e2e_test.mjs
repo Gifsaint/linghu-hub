@@ -146,7 +146,7 @@ await flow("mobile", { width: 390, height: 844 }, addLink("reset"));
   page.on("pageerror", (e) => errors.push("self " + e.message));
   await page.goto(SITE + "/members/", { waitUntil: "networkidle" });
   ok(!(await page.isVisible("#self-act")), "self: hidden while switched off");
-  Deno.env.set("SELF_ACTIVATION_ENABLED", "true");
+  S.settings.push({ key: "self_activation_enabled", value: "true" });
   S.settings[0].value = "PID_M"; S.settings[1].value = "PID_L";
   const key = "AAAA1111-BBBB2222-CCCC3333-DDDD4444";
   S.gumroad[key] = { product: "PID_L", status: 200, body: { success: true, purchase: { email: "buyer@example.com", product_id: "PID_L", sale_id: "s1" } } };
