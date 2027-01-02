@@ -484,7 +484,7 @@ async function init() {
   if (oldLink) history.replaceState(null, "", location.pathname + location.search);
   var r = await sb.auth.getSession();
   await onSession(r.data.session);
-  if (oldLink && !r.data.session) msg("auth-msg", "旧的邮件登录链接已停用。请用购买邮箱和密码登录，或使用令狐发给你的专属激活链接。", "info");
+  if (oldLink && !r.data.session) msg("auth-msg", "旧的邮件登录链接已停用。请用购买邮箱和密码登录。第一次登录，请用授权码开通，或打开令狐发给你的专属激活链接。", "info");
 }
 init();
 })();
